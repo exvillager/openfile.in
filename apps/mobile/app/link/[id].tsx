@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { View, Text, FlatList, TouchableOpacity, Alert, ActivityIndicator } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { AntDesign } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
-import { useUserFilesQuery } from "@/src/api/links-api";
+import { useUserFilesQuery, type FileItem } from "@/src/api/links-api";
 import FileCard from "@/src/components/file-card";
 import FilesListHeader from "@/src/components/files-list-header";
 import FileFilterChips, { type FileFilter } from "@/src/components/file-filter-chips";
@@ -31,23 +31,35 @@ export default function LinkDetailScreen() {
   const { hidden, toggle: toggleHidden } = useHiddenFiles(id);
 
   const files = useMemo(() => data?.pages.flatMap((p) => p.data) ?? [], [data]);
+  // Hidden files live only under the "Hidden" filter; all other filters (and counts) skip them.
   const counts = useMemo(() => {
-    const c: Record<FileFilter, number> = { all: files.length, image: 0, video: 0, other: 0 };
-    for (const f of files) c[getFileKind(f.name)]++;
+    const c: Record<FileFilter, number> = { all: 0, image: 0, video: 0, other: 0, hidden: 0 };
+    for (const f of files) {
+      if (hidden.has(f.id)) {
+        c.hidden++;
+      } else {
+        c.all++;
+        c[getFileKind(f.name)]++;
+      }
+    }
     return c;
-  }, [files]);
-  const visibleFiles = useMemo(
-    () => (filter === "all" ? files : files.filter((f) => getFileKind(f.name) === filter)),
-    [files, filter],
+  }, [files, hidden]);
+  const inFilter = useCallback(
+    (f: FileItem) =>
+      filter === "hidden"
+        ? hidden.has(f.id)
+        : !hidden.has(f.id) && (filter === "all" || getFileKind(f.name) === filter),
+    [filter, hidden],
   );
-  // The viewer steps through the previewable, non-hidden files of the current filter, in list
-  // order. A hidden file opened explicitly stays in while it's the one being viewed.
+  const visibleFiles = useMemo(() => files.filter(inFilter), [files, inFilter]);
+  // The viewer steps through the previewable files of the current filter, in list order. The file
+  // being viewed stays in even if it's hidden/unhidden from the viewer, until the user moves on.
   const mediaFiles = useMemo(
     () =>
-      visibleFiles.filter(
-        (f) => getFileKind(f.name) !== "other" && (!hidden.has(f.id) || f.id === viewerFileId),
+      files.filter(
+        (f) => getFileKind(f.name) !== "other" && (inFilter(f) || f.id === viewerFileId),
       ),
-    [visibleFiles, hidden, viewerFileId],
+    [files, inFilter, viewerFileId],
   );
   const viewerIndex = viewerFileId ? mediaFiles.findIndex((f) => f.id === viewerFileId) : -1;
 
@@ -147,7 +159,11 @@ export default function LinkDetailScreen() {
                 <AntDesign name="folder-open" size={22} color={COLORS.iconDim} />
               </View>
               <Text className="text-zinc-400 font-medium">
-                {files.length ? "No files match this filter" : "No files uploaded yet"}
+                {!files.length
+                  ? "No files uploaded yet"
+                  : filter === "hidden"
+                    ? "No hidden files"
+                    : "No files match this filter"}
               </Text>
               {!files.length && (
                 <Text className="text-zinc-600 text-sm mt-1">

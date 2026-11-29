@@ -1,13 +1,15 @@
 import { ScrollView, Text, TouchableOpacity } from "react-native";
 import type { FileKind } from "@/src/utils/file-utils";
 
-export type FileFilter = "all" | FileKind;
+/** "hidden" lists only files the user hid; every other filter leaves hidden files out. */
+export type FileFilter = "all" | FileKind | "hidden";
 
 const FILTERS: { value: FileFilter; label: string }[] = [
   { value: "all", label: "All" },
   { value: "image", label: "Images" },
   { value: "video", label: "Videos" },
   { value: "other", label: "Other" },
+  { value: "hidden", label: "Hidden" },
 ];
 
 interface Props {

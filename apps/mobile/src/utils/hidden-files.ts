@@ -3,7 +3,7 @@ import { getItem, setItem } from "./storage";
 
 /**
  * Per-link set of file ids the user marked as hidden. Stored only on this device.
- * Hidden files stay in the list (marked) but are skipped when stepping through the viewer.
+ * Hidden files are listed only under the "Hidden" filter, not in the other lists or the viewer.
  */
 export function useHiddenFiles(linkId: string | undefined) {
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
