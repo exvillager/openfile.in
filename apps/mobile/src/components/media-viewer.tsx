@@ -11,7 +11,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { AntDesign } from "@expo/vector-icons";
+import { AntDesign, Ionicons } from "@expo/vector-icons";
 import { useVideoPlayer, VideoView } from "expo-video";
 import type { FileItem } from "@/src/api/links-api";
 import { getDecryptedUri } from "@/src/utils/crypto";
@@ -51,6 +51,8 @@ export default function MediaViewer({
 }: Props) {
   const file = files[index];
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  // Videos start muted; the choice carries over while stepping through files in this session.
+  const [muted, setMuted] = useState(true);
 
   useEffect(() => {
     if (!file) return;
@@ -137,7 +139,7 @@ export default function MediaViewer({
           ) : "error" in current ? (
             <Text className="text-red-400 text-sm px-8 text-center">{current.error}</Text>
           ) : kind === "video" ? (
-            <ViewerVideo key={current.uri} uri={current.uri} />
+            <ViewerVideo key={current.uri} uri={current.uri} muted={muted} />
           ) : (
             <Image
               source={{ uri: current.uri }}
@@ -159,6 +161,11 @@ export default function MediaViewer({
               {index + 1} / {files.length}
             </Text>
           </View>
+          {kind === "video" && (
+            <TouchableOpacity onPress={() => setMuted((m) => !m)} style={circle} hitSlop={8}>
+              <Ionicons name={muted ? "volume-mute" : "volume-high"} size={18} color="#fff" />
+            </TouchableOpacity>
+          )}
           {onToggleHidden && (
             <TouchableOpacity onPress={() => onToggleHidden(file.id)} style={circle} hitSlop={8}>
               <AntDesign
@@ -196,11 +203,15 @@ export default function MediaViewer({
   );
 }
 
-function ViewerVideo({ uri }: { uri: string }) {
+function ViewerVideo({ uri, muted }: { uri: string; muted: boolean }) {
   const player = useVideoPlayer(uri, (p) => {
     p.loop = true;
+    p.muted = muted;
     p.play();
   });
+  useEffect(() => {
+    player.muted = muted;
+  }, [player, muted]);
   return (
     <VideoView
       player={player}
