@@ -26,8 +26,9 @@ function useHydrated() {
 
 /**
  * Full-screen PIN lock shown on app open/resume when the user enabled it (server-side flag).
- * The PIN is checked by the server; a correct PIN unlocks for 5 minutes, and that window is
- * extended every time the app goes to the background, so it only re-asks after 5 minutes away.
+ * The PIN is checked by the server. Every cold start asks (the unlock window is memory-only);
+ * after unlocking, switching away and back within 5 minutes doesn't ask again (the window is
+ * extended each time the app goes to the background).
  */
 export default function AppLockGate() {
   const user = useAuth((s) => s.user);
