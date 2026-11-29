@@ -147,7 +147,8 @@ export default class LinkService implements ILinkService {
     return true;
   };
 
-  deleteLink = async (link: any, userId: string) => {
+  // shared per-link deletion: queue file cleanup + remove link + invalidate cache
+  private deleteSingleLink = async (link: any, userId: string) => {
     // in future we have to make delete files async so it will delete all files in the background
     // for that we can store all files url in redis and db then run a background job that will clean all these
     // url so even if server shuts down or link /file gets deleted we will have therir files url saved and
@@ -161,8 +162,28 @@ export default class LinkService implements ILinkService {
 
     await this.linkRepository.deleteLink(link.id, userId);
     this.cache.del(`link:${link.token}`);
+  };
 
+  deleteLink = async (link: any, userId: string) => {
+    await this.deleteSingleLink(link, userId);
     return new ApiResponse(200, "link deleted successfully", {});
+  };
+
+  bulkDeleteLinks = async (ids: string[], userId: string) => {
+    // de-dupe incoming ids to avoid double work
+    const uniqueIds = Array.from(new Set(ids));
+
+    let deleted = 0;
+    for (const id of uniqueIds) {
+      // only deletes links that actually belong to this user
+      const link = await this.linkRepository.findLinkByIdAndUser(id, userId);
+      if (!link) continue;
+
+      await this.deleteSingleLink(link, userId);
+      deleted++;
+    }
+
+    return new ApiResponse(200, `${deleted} link(s) deleted successfully`, { deleted });
   };
 
   //

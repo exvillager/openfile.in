@@ -32,6 +32,12 @@ export const createLinkSchema = z.object({
 
 export type CreateLinkBody = z.infer<typeof createLinkSchema>;
 
+export const bulkDeleteLinkSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1, "Provide at least one link id").max(100),
+});
+
+export type BulkDeleteLinkBody = z.infer<typeof bulkDeleteLinkSchema>;
+
 export const secretKeySchema = z.object({
   secretKey: z.string().min(4, "Secret key is required"),
 });

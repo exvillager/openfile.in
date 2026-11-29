@@ -192,5 +192,7 @@ export interface ILinkService {
 
   deleteLink(link: any, userId: string): Promise<ApiResponse | ApiError>;
 
+  bulkDeleteLinks(ids: string[], userId: string): Promise<ApiResponse | ApiError>;
+
   getLinksCount(userId: string): Promise<ApiResponse | ApiError>;
 }

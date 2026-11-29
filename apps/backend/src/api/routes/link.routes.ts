@@ -10,4 +10,5 @@ diesel_link_router
   .get("/count", dieselMiddleware.fetchUser, diesel_link_controller.getLinksCount)
   .get("/validate", diesel_link_controller.validateLink)
   .post("/", dieselMiddleware.authJwt, diesel_link_controller.generateLink)
+  .post("/bulk-delete", dieselMiddleware.authJwt, diesel_link_controller.bulkDeleteLinks)
   .delete("/:id", dieselMiddleware.fetchLinkWithUser, diesel_link_controller.deleteLink);
