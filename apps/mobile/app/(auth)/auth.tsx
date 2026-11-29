@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   TextInput,
+  Alert,
 } from "react-native";
 import { router } from "expo-router";
 import { COLORS } from "@/src/constant";
@@ -15,6 +16,21 @@ import ScreenView from "@/src/components/safe-area-view-component";
 import Input from "@/src/components/input";
 import Button from "@/src/components/button";
 import { useLogin, useRegister } from "@/src/api/api";
+import { refreshLockStatus } from "@/src/api/lock-api";
+
+/** After login, offer the optional app lock if this account has no PIN yet. */
+function afterLogin() {
+  router.replace("/(tabs)");
+  refreshLockStatus()
+    .then(({ hasPin }) => {
+      if (hasPin) return;
+      Alert.alert("Set up app lock?", "Ask for a PIN every time OpenFile opens.", [
+        { text: "Later", style: "cancel" },
+        { text: "Set up", onPress: () => router.navigate("/(tabs)/(profile)") },
+      ]);
+    })
+    .catch(() => {});
+}
 
 type Tab = "login" | "register";
 
@@ -51,9 +67,9 @@ export default function AuthScreen() {
   function handleSubmit() {
     if (!validate()) return;
     if (tab === "login") {
-      login({ username, password }, { onSuccess: () => router.replace("/(tabs)") });
+      login({ username, password }, { onSuccess: afterLogin });
     } else {
-      register({ username, password }, { onSuccess: () => router.replace("/(tabs)") });
+      register({ username, password }, { onSuccess: afterLogin });
     }
   }
 

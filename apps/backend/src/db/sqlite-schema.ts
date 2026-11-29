@@ -155,3 +155,19 @@ export const subscriptionLogs = sqliteTable("SubscriptionLog", {
 export const subscriptionLogsRelations = relations(subscriptionLogs, ({ one }) => ({
   user: one(users, { fields: [subscriptionLogs.userId], references: [users.id] }),
 }));
+
+// AppLock table: optional app PIN (bcrypt hash), one row per user. Mirrors schema.ts.
+export const appLocks = sqliteTable("AppLock", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => uuidv7()),
+  userId: text("userId").unique().notNull(),
+  pinHash: text("pinHash").notNull(),
+  shouldLock: integer("shouldLock", { mode: "boolean" }).default(true).notNull(),
+  createdAt: integer("createdAt", { mode: "timestamp" })
+    .$defaultFn(() => new Date())
+    .notNull(),
+  updatedAt: integer("updatedAt", { mode: "timestamp" })
+    .$defaultFn(() => new Date())
+    .notNull(),
+});
