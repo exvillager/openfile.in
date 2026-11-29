@@ -15,6 +15,13 @@
       "when": 1790175326769,
       "tag": "0001_known_catseye",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795946781222,
+      "tag": "0002_perpetual_aqueduct",
+      "breakpoints": true
     }
   ]
 }
