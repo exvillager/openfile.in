@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { API_URL } from "../constant";
 import { useAuth } from "../zustand/user-store";
+import { checkUnauthorized } from "./auth-guard";
 
 export const login = async (username: string, password: string) => {
   const res = await fetch(`${API_URL}/api/v1/auth/login`, {
@@ -51,6 +52,7 @@ const delete_file = async ({
     method: "DELETE",
     credentials: "include",
   });
+  checkUnauthorized(res);
   const data = await res.json();
   if (!res.ok) throw new Error(data?.error || "Couldn't delete the file.");
 };

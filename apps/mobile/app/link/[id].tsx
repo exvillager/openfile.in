@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { View, Text, FlatList, TouchableOpacity, Alert, ActivityIndicator } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { AntDesign } from "@expo/vector-icons";
@@ -6,7 +6,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useUserFilesQuery } from "@/src/api/links-api";
 import FileCard from "@/src/components/file-card";
 import FilesListHeader from "@/src/components/files-list-header";
-import { getItem } from "@/src/utils/storage";
+import FileFilterChips, { type FileFilter } from "@/src/components/file-filter-chips";
+import MediaViewer from "@/src/components/media-viewer";
+import { getFileKind } from "@/src/utils/file-utils";
+import { useHiddenFiles } from "@/src/utils/hidden-files";
+import { getItem, setItem } from "@/src/utils/storage";
 import { COLORS, LIMIT } from "@/src/constant";
 import ScreenView from "@/src/components/safe-area-view-component";
 
@@ -22,7 +26,30 @@ export default function LinkDetailScreen() {
   const { data, isFetching, isFetchingNextPage, isError, error, fetchNextPage, hasNextPage } =
     useUserFilesQuery(id, token, LIMIT);
 
-  const files = data?.pages.flatMap((p) => p.data) ?? [];
+  const [filter, setFilter] = useState<FileFilter>("all");
+  const [viewerFileId, setViewerFileId] = useState<string | null>(null);
+  const { hidden, toggle: toggleHidden } = useHiddenFiles(id);
+
+  const files = useMemo(() => data?.pages.flatMap((p) => p.data) ?? [], [data]);
+  const counts = useMemo(() => {
+    const c: Record<FileFilter, number> = { all: files.length, image: 0, video: 0, other: 0 };
+    for (const f of files) c[getFileKind(f.name)]++;
+    return c;
+  }, [files]);
+  const visibleFiles = useMemo(
+    () => (filter === "all" ? files : files.filter((f) => getFileKind(f.name) === filter)),
+    [files, filter],
+  );
+  // The viewer steps through the previewable, non-hidden files of the current filter, in list
+  // order. A hidden file opened explicitly stays in while it's the one being viewed.
+  const mediaFiles = useMemo(
+    () =>
+      visibleFiles.filter(
+        (f) => getFileKind(f.name) !== "other" && (!hidden.has(f.id) || f.id === viewerFileId),
+      ),
+    [visibleFiles, hidden, viewerFileId],
+  );
+  const viewerIndex = viewerFileId ? mediaFiles.findIndex((f) => f.id === viewerFileId) : -1;
 
   useEffect(() => {
     if (!token) return;
@@ -40,6 +67,8 @@ export default function LinkDetailScreen() {
       if (parsed.key && parsed.iv) {
         setKey(parsed.key);
         setIv(parsed.iv);
+        // Remember it for this link so it doesn't have to be pasted again.
+        if (token) setItem(`key:${token}`, { key: parsed.key, iv: parsed.iv }).catch(() => {});
         setShowKeyInput(false);
         setKeyInputValue("");
       } else {
@@ -75,7 +104,8 @@ export default function LinkDetailScreen() {
       </View>
 
       <FlatList
-        data={files}
+        data={visibleFiles}
+        extraData={hidden}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ padding: 20 }}
         onRefresh={handleRefresh}
@@ -95,10 +125,20 @@ export default function LinkDetailScreen() {
             onKeyInputChange={setKeyInputValue}
             onSetKeyIv={handleSetKeyIv}
             onCancelKeyInput={() => setShowKeyInput(false)}
+            filters={<FileFilterChips value={filter} counts={counts} onChange={setFilter} />}
           />
         }
         renderItem={({ item }) => (
-          <FileCard file={item} token={token} linkId={id} encryptionKey={key} iv={iv} />
+          <FileCard
+            file={item}
+            token={token}
+            linkId={id}
+            encryptionKey={key}
+            iv={iv}
+            onOpen={() => setViewerFileId(item.id)}
+            isHidden={hidden.has(item.id)}
+            onToggleHidden={() => toggleHidden(item.id)}
+          />
         )}
         ListEmptyComponent={
           !isFetching ? (
@@ -106,10 +146,14 @@ export default function LinkDetailScreen() {
               <View className="w-14 h-14 rounded-2xl bg-zinc-900 border border-zinc-800 items-center justify-center mb-4">
                 <AntDesign name="folder-open" size={22} color={COLORS.iconDim} />
               </View>
-              <Text className="text-zinc-400 font-medium">No files uploaded yet</Text>
-              <Text className="text-zinc-600 text-sm mt-1">
-                Share the link to receive encrypted files.
+              <Text className="text-zinc-400 font-medium">
+                {files.length ? "No files match this filter" : "No files uploaded yet"}
               </Text>
+              {!files.length && (
+                <Text className="text-zinc-600 text-sm mt-1">
+                  Share the link to receive encrypted files.
+                </Text>
+              )}
             </View>
           ) : null
         }
@@ -121,6 +165,23 @@ export default function LinkDetailScreen() {
           ) : null
         }
       />
+
+      {viewerIndex >= 0 && (
+        <MediaViewer
+          files={mediaFiles}
+          index={viewerIndex}
+          token={token}
+          encryptionKey={key}
+          iv={iv}
+          onIndexChange={(i) => setViewerFileId(mediaFiles[i]?.id ?? null)}
+          onClose={() => setViewerFileId(null)}
+          hiddenIds={hidden}
+          onToggleHidden={toggleHidden}
+          onNearEnd={() => {
+            if (hasNextPage && !isFetchingNextPage) fetchNextPage();
+          }}
+        />
+      )}
     </ScreenView>
   );
 }

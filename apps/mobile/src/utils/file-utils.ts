@@ -24,3 +24,12 @@ export function isImage(ext: string) {
 export function isVideo(ext: string) {
   return ["MP4", "MOV", "AVI", "MKV", "WEBM"].includes(ext);
 }
+
+export type FileKind = "image" | "video" | "other";
+
+export function getFileKind(name: string): FileKind {
+  const ext = getFileExt(name);
+  if (isImage(ext)) return "image";
+  if (isVideo(ext)) return "video";
+  return "other";
+}

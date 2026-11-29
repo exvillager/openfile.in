@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { View, Text, TextInput, TouchableOpacity } from "react-native";
 import { AntDesign } from "@expo/vector-icons";
 import { COLORS } from "@/src/constant";
@@ -11,6 +12,7 @@ interface Props {
   onKeyInputChange: (value: string) => void;
   onSetKeyIv: () => void;
   onCancelKeyInput: () => void;
+  filters?: ReactNode;
 }
 
 export default function FilesListHeader({
@@ -22,6 +24,7 @@ export default function FilesListHeader({
   onKeyInputChange,
   onSetKeyIv,
   onCancelKeyInput,
+  filters,
 }: Props) {
   return (
     <View>
@@ -71,6 +74,8 @@ export default function FilesListHeader({
       )}
 
       {isError && <Text className="text-red-400 text-sm mb-4">{errorMessage}</Text>}
+
+      {filters}
     </View>
   );
 }

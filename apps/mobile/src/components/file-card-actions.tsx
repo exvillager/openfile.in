@@ -4,24 +4,22 @@ import { COLORS } from "@/src/constant";
 
 interface Props {
   canPreview: boolean;
-  showPreview: boolean;
   isProcessing: boolean;
-  onTogglePreview: () => void;
+  onPreview: () => void;
   onDownload: () => void;
 }
 
 export default function FileCardActions({
   canPreview,
-  showPreview,
   isProcessing,
-  onTogglePreview,
+  onPreview,
   onDownload,
 }: Props) {
   return (
     <View className="flex-row" style={{ gap: 8 }}>
       {canPreview && (
         <TouchableOpacity
-          onPress={onTogglePreview}
+          onPress={onPreview}
           disabled={isProcessing}
           className="flex-1 flex-row items-center justify-center py-2 rounded-lg bg-zinc-800 border border-zinc-700"
           style={{ gap: 6 }}
@@ -30,12 +28,8 @@ export default function FileCardActions({
             <ActivityIndicator size="small" color={COLORS.iconSubtle} />
           ) : (
             <>
-              <AntDesign
-                name={showPreview ? "eye-invisible" : "eye"}
-                size={13}
-                color={COLORS.iconSubtle}
-              />
-              <Text className="text-zinc-400 text-xs">{showPreview ? "Hide" : "Preview"}</Text>
+              <AntDesign name="eye" size={13} color={COLORS.iconSubtle} />
+              <Text className="text-zinc-400 text-xs">Preview</Text>
             </>
           )}
         </TouchableOpacity>
