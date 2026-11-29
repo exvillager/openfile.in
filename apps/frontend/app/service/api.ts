@@ -356,6 +356,22 @@ export function useDeleteLink() {
   });
 }
 
+const bulkDeleteLinks = async (ids: string[]) => {
+  try {
+    const res = await axiosInstance.post(`/api/v1/link/bulk-delete`, { ids });
+    return res.data;
+  } catch (error: any) {
+    console.log("got error during bulk deleting links");
+    throw error;
+  }
+};
+
+export function useBulkDeleteLinks() {
+  return useMutation({
+    mutationFn: bulkDeleteLinks,
+  });
+}
+
 const deleteFileFromLink = async ({ linkId, fileId }: { linkId: string; fileId: string }) => {
   try {
     const res = await axiosInstance.delete(`/api/v1/file/${linkId}/files/${fileId}`);

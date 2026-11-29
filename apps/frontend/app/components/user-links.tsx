@@ -3,15 +3,16 @@ import { Link, useNavigate } from "react-router";
 import type { LinkItem } from "types/types";
 import { formatDistanceToNow, isBefore } from "date-fns";
 import AlertMenu from "./alert-menu";
-import { useDeleteLink } from "~/service/api";
+import { useBulkDeleteLinks, useDeleteLink } from "~/service/api";
 import { getCryptoSecret } from "~/utils/crypto-store";
 import { toast } from "sonner";
-import { Copy, ExternalLink, RefreshCw, Link2, Plus, Trash2 } from "lucide-react";
+import { Copy, ExternalLink, RefreshCw, Link2, Plus, Trash2, X } from "lucide-react";
 import { NBCard, nbButtonClass } from "./ui/neobrutal";
 
 function UserLinks({ links, handleRefresh }: { links: LinkItem[]; handleRefresh: () => void }) {
   const [spinning, setSpinning] = useState<boolean>(false);
   const [secretsMap, setSecretsMap] = useState<Record<string, { key: string; iv: string }>>({});
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const navigate = useNavigate();
 
@@ -30,6 +31,54 @@ function UserLinks({ links, handleRefresh }: { links: LinkItem[]; handleRefresh:
     toast("Link deleted");
     handleRefresh();
   };
+
+  const { mutateAsync: bulkDeleteLinks, isPending: bulkDeleting } = useBulkDeleteLinks();
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const allSelected = links.length > 0 && selectedIds.size === links.length;
+  const someSelected = selectedIds.size > 0 && !allSelected;
+
+  const toggleSelectAll = () => {
+    setSelectedIds((prev) =>
+      prev.size === links.length ? new Set() : new Set(links.map((l) => l.id)),
+    );
+  };
+
+  const clearSelection = () => setSelectedIds(new Set());
+
+  const handleBulkDelete = async () => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+    try {
+      await bulkDeleteLinks(ids);
+      toast(`${ids.length} link${ids.length > 1 ? "s" : ""} deleted`);
+      clearSelection();
+      handleRefresh();
+    } catch (error: any) {
+      toast("Failed to delete links");
+      console.error("Bulk delete failed", error?.message);
+    }
+  };
+
+  // prune selection to links currently visible (e.g. after page change / refresh)
+  useEffect(() => {
+    setSelectedIds((prev) => {
+      const visible = new Set(links.map((l) => l.id));
+      const next = new Set(Array.from(prev).filter((id) => visible.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [links]);
 
   const handleRefreshLink = async () => {
     setSpinning(true);
@@ -79,22 +128,67 @@ function UserLinks({ links, handleRefresh }: { links: LinkItem[]; handleRefresh:
     <div>
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-sm font-extrabold text-black">Your Links</h2>
-        <button
-          onClick={handleRefreshLink}
-          className="flex items-center gap-1.5 text-xs font-bold text-black/60 hover:text-black transition-colors px-2 py-1 rounded-lg hover:bg-white border-2 border-transparent hover:border-black"
-        >
-          <RefreshCw
-            size={12}
-            className={`transition-transform duration-500 ${spinning ? "animate-spin" : ""}`}
-          />
-          Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          {selectedIds.size > 0 && (
+            <>
+              <button
+                onClick={clearSelection}
+                className="flex items-center gap-1 text-xs font-bold text-black/60 hover:text-black transition-colors px-2 py-1 rounded-lg hover:bg-white border-2 border-transparent hover:border-black"
+              >
+                <X size={12} />
+                Clear ({selectedIds.size})
+              </button>
+              <AlertMenu
+                title="Delete selected links"
+                description={`Are you sure? ${selectedIds.size} link${
+                  selectedIds.size > 1 ? "s" : ""
+                } and all associated access will be permanently removed.`}
+                onConfirm={handleBulkDelete}
+                trigger={
+                  <button
+                    disabled={bulkDeleting}
+                    className={nbButtonClass({
+                      color: "pink",
+                      size: "sm",
+                      className: "gap-1.5 disabled:opacity-60",
+                    })}
+                  >
+                    <Trash2 size={13} />
+                    Delete selected
+                  </button>
+                }
+              />
+            </>
+          )}
+          <button
+            onClick={handleRefreshLink}
+            className="flex items-center gap-1.5 text-xs font-bold text-black/60 hover:text-black transition-colors px-2 py-1 rounded-lg hover:bg-white border-2 border-transparent hover:border-black"
+          >
+            <RefreshCw
+              size={12}
+              className={`transition-transform duration-500 ${spinning ? "animate-spin" : ""}`}
+            />
+            Refresh
+          </button>
+        </div>
       </div>
 
       <NBCard color="white" className="overflow-hidden overflow-x-auto">
         <table className="w-full">
           <thead>
             <tr className="border-b-[3px] border-black bg-[#FFF8E7]">
+              <th className="px-4 py-3 text-left w-10">
+                <input
+                  type="checkbox"
+                  aria-label="Select all links"
+                  checked={allSelected}
+                  ref={(el) => {
+                    if (el) el.indeterminate = someSelected;
+                  }}
+                  onChange={toggleSelectAll}
+                  className="w-4 h-4 accent-[#FFD400] border-2 border-black cursor-pointer"
+                />
+              </th>
               <th className="px-4 py-3 text-left text-xs font-extrabold text-black/70 uppercase tracking-wide">
                 Link
               </th>
@@ -120,8 +214,22 @@ function UserLinks({ links, handleRefresh }: { links: LinkItem[]; handleRefresh:
                   : `in ${formatDistanceToNow(new Date(link.expiresAt))}`
                 : "Never";
 
+              const isSelected = selectedIds.has(link.id);
+
               return (
-                <tr key={link.id} className="hover:bg-[#FFF8E7] transition-colors">
+                <tr
+                  key={link.id}
+                  className={`transition-colors ${isSelected ? "bg-[#FFF8E7]" : "hover:bg-[#FFF8E7]"}`}
+                >
+                  <td className="px-4 py-3.5">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${link.name || `link ${link.id}`}`}
+                      checked={isSelected}
+                      onChange={() => toggleSelect(link.id)}
+                      className="w-4 h-4 accent-[#FFD400] border-2 border-black cursor-pointer"
+                    />
+                  </td>
                   <td className="px-4 py-3.5">
                     <div className="flex items-center gap-2">
                       <button
