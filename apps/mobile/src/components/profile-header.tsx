@@ -1,5 +1,6 @@
 import { Image } from "expo-image";
-import { Text, View, TouchableOpacity } from "react-native";
+import { Alert, Text, View, TouchableOpacity } from "react-native";
+import { wipeLocalData } from "@/src/utils/local-data";
 import { useAuth } from "@/src/zustand/user-store";
 import { router } from "expo-router";
 
@@ -7,8 +8,22 @@ export const ProfileHeader = () => {
   const { user, logout } = useAuth();
 
   function handleLogout() {
-    logout();
-    router.replace("/auth");
+    Alert.alert(
+      "Log out?",
+      "This also deletes saved files, remembered link keys and hidden marks from this phone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Log out",
+          style: "destructive",
+          onPress: async () => {
+            await wipeLocalData().catch(() => {});
+            logout();
+            router.replace("/auth");
+          },
+        },
+      ],
+    );
   }
 
   return (

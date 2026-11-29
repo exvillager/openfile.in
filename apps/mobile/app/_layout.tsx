@@ -7,10 +7,14 @@ import "./global.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { COLORS } from "@/src/constant";
 import AppLockGate from "@/src/components/app-lock-gate";
+import { usePreventScreenCapture } from "expo-screen-capture";
 
 const queryClient = new QueryClient();
 
 export default function RootLayout() {
+  // FLAG_SECURE: blocks screenshots/screen recording and blanks the app in the recents screen.
+  usePreventScreenCapture();
+
   return (
     <>
       <StatusBar style="light" backgroundColor={COLORS.background} />

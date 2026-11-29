@@ -7,6 +7,7 @@ import { decryptAndSave, isDecryptedSaved, removeDecrypted } from "@/src/utils/c
 import { formatBytes, getFileExt, getExtStyle, isImage, isVideo } from "@/src/utils/file-utils";
 import FileCardActions from "./file-card-actions";
 import FileCardMenu from "./file-card-menu";
+import { formatProgress, useDecryptProgress } from "@/src/utils/use-decrypt-progress";
 import { Entypo } from "@expo/vector-icons";
 import { useDeleteFile } from "../api/api";
 import { COLORS } from "@/src/constant";
@@ -37,6 +38,7 @@ export default function FileCard({
   const [isProcessing, setIsProcessing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [isSaved, setIsSaved] = useState<boolean | null>(null);
+  const progress = useDecryptProgress(file.id, isProcessing);
 
   const queryClient = useQueryClient();
   const { mutateAsync: deleteFile, isPending: isDeleting } = useDeleteFile();
@@ -145,6 +147,7 @@ export default function FileCard({
           isProcessing={isProcessing}
           onPreview={handleOpen}
           onDownload={handleDownload}
+          progressLabel={formatProgress(progress)}
         />
       </View>
 

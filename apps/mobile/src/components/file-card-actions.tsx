@@ -7,6 +7,8 @@ interface Props {
   isProcessing: boolean;
   onPreview: () => void;
   onDownload: () => void;
+  /** e.g. "42%" while the file downloads/decrypts. */
+  progressLabel?: string | null;
 }
 
 export default function FileCardActions({
@@ -14,6 +16,7 @@ export default function FileCardActions({
   isProcessing,
   onPreview,
   onDownload,
+  progressLabel,
 }: Props) {
   return (
     <View className="flex-row" style={{ gap: 8 }}>
@@ -42,7 +45,12 @@ export default function FileCardActions({
         style={{ gap: 6 }}
       >
         {isProcessing ? (
-          <ActivityIndicator size="small" color="#fff" />
+          <>
+            <ActivityIndicator size="small" color="#fff" />
+            {progressLabel ? (
+              <Text className="text-white text-xs font-semibold">{progressLabel}</Text>
+            ) : null}
+          </>
         ) : (
           <>
             <AntDesign name="download" size={13} color="#fff" />
