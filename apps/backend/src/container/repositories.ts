@@ -5,18 +5,20 @@ import { IFileRepo } from "@/interface/file.interface";
 import { ILinkRepo } from "@/interface/link.interface";
 import { ISubscriptionRepo } from "@/interface/subsc.interface";
 import { IUserRepository } from "@/interface/user.interface";
+import { IAppLockRepo } from "@/interface/app-lock.interface";
+import { AppLockRepositoryDrizzle } from "@/repository/drizzle-repo/app-lock.drizzle";
 import { DeletedFileRepositoryDrizzle } from "@/repository/drizzle-repo/deleted.file.drizzle";
 import { FileRepositoryDrizzle } from "@/repository/drizzle-repo/file.drizzle";
 import { LinkRepositoryDrizzle } from "@/repository/drizzle-repo/link.drizzle";
 import { SubscriptionRepositoryDrizzle } from "@/repository/drizzle-repo/subscription.drizzle";
 import UserRepositoryDrizzle, { DrizzleClient } from "@/repository/drizzle-repo/user.drizzle";
 
-type RepositoryName = "link" | "deleted_file" | "user" | "file" | "subscription";
+type RepositoryName = "link" | "deleted_file" | "user" | "file" | "subscription" | "app_lock";
 
 export function createRepository(
   repositoryName: RepositoryName,
   dbType?: string,
-): ILinkRepo | IUserRepository | IFileRepo | IDeleteFileRepo | ISubscriptionRepo {
+): ILinkRepo | IUserRepository | IFileRepo | IDeleteFileRepo | ISubscriptionRepo | IAppLockRepo {
   const clientType = CONFIG.DB_CLIENT || dbType;
   const client = createDBClient(clientType as any);
 
@@ -43,6 +45,9 @@ export function createRepository(
           client as DrizzleClient,
         ) as ISubscriptionRepo;
     // return SubscriptionRepository.getInstance(client as PrismaClient) as ISubscriptionRepo;
+    case "app_lock":
+      if (clientType === "drizzle")
+        return AppLockRepositoryDrizzle.getInstance(client as DrizzleClient) as IAppLockRepo;
 
     default:
       throw new Error(`Repository ${repositoryName} not found`);
@@ -56,3 +61,4 @@ export const userRepository = createRepository("user") as IUserRepository;
 export const subscriptionRepository = createRepository("subscription") as ISubscriptionRepo;
 export const fileRepository = createRepository("file") as IFileRepo;
 export const deletedFileRepository = createRepository("deleted_file") as IDeleteFileRepo;
+export const appLockRepository = createRepository("app_lock") as IAppLockRepo;

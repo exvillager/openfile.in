@@ -22,6 +22,21 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Password is required"),
 });
 
+const pin = z.string().regex(/^\d{4,6}$/, "PIN must be 4 to 6 digits");
+
+export const setPinSchema = z.object({
+  pin,
+  // Required when a PIN already exists (changing it).
+  currentPin: pin.optional(),
+});
+
+export const verifyPinSchema = z.object({ pin });
+
+export const setLockEnabledSchema = z.object({
+  pin,
+  shouldLock: z.boolean(),
+});
+
 export const createLinkSchema = z.object({
   maxUploads: z.number().min(1),
   allowedFileType: z.array(z.string()).optional(),

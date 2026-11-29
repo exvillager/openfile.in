@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useLockStore } from "./lock-store";
 
 export interface User {
   id: string;
@@ -24,7 +25,11 @@ export const useAuth = create<AuthStore>()(
     (set) => ({
       user: null,
       setUser: (user) => set({ user }),
-      logout: () => set({ user: null }),
+      logout: () => {
+        // Forget cached lock state/unlock window so the next login starts locked.
+        useLockStore.getState().reset();
+        set({ user: null });
+      },
     }),
     {
       name: "auth-store",

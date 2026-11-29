@@ -119,6 +119,23 @@ export const subscriptionsRelations = relations(subscriptions, ({ one }) => ({
   user: one(users, { fields: [subscriptions.userId], references: [users.id] }),
 }));
 
+// AppLock table: optional app PIN, one row per user. The PIN is only stored as a bcrypt hash.
+// There is deliberately no reset endpoint; the owner resets it directly in the DB.
+export const appLocks = pgTable("AppLock", {
+  id: uuid("id")
+    .primaryKey()
+    .$defaultFn(() => uuidv7()),
+  userId: uuid("userId").unique().notNull(),
+  pinHash: text("pinHash").notNull(),
+  shouldLock: boolean("shouldLock").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().notNull(),
+});
+
+export const appLocksRelations = relations(appLocks, ({ one }) => ({
+  user: one(users, { fields: [appLocks.userId], references: [users.id] }),
+}));
+
 // DeletedFiles table
 export const deletedFiles = pgTable("DeletedFile", {
   id: uuid("id")

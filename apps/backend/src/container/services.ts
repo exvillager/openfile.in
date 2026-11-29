@@ -1,9 +1,11 @@
+import { AppLockService } from "@/service/app-lock.service";
 import { AuthService } from "@/service/auth.service";
 import CleanupService from "@/service/cleanup.service";
 import FileService from "@/service/file.service";
 import LinkService from "@/service/link.service";
 import NotificationService from "@/service/notification.service";
 import {
+  appLockRepository,
   deletedFileRepository,
   fileRepository,
   linkRepository,
@@ -34,3 +36,5 @@ export const cleanupService = CleanupService.getInstance(
   fileRepository,
   cacheService,
 );
+
+export const appLockService = AppLockService.getInstance(appLockRepository);

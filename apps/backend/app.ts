@@ -5,6 +5,7 @@ import { httpRequestsCounter, httpResponseTime, registry } from "./metrics";
 import { diesel_auth_router } from "@/api/routes/auth.routes";
 import { diesel_link_router } from "@/api/routes/link.routes";
 import { diesel_file_router } from "@/api/routes/file.routes";
+import { diesel_app_lock_router } from "@/api/routes/app-lock.routes";
 import { CONFIG } from "@/config";
 
 // Turns a raw request URL into a low-cardinality, secret-free metric label.
@@ -80,6 +81,7 @@ export function createApp() {
   app.sub("/api/v1/auth/*", diesel_auth_router);
   app.sub("/api/v1/link/*", diesel_link_router);
   app.sub("/api/v1/file/*", diesel_file_router);
+  app.sub("/api/v1/lock/*", diesel_app_lock_router);
 
   return app;
 }

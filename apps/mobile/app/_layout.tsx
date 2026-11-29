@@ -6,6 +6,7 @@ import "./global.css";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { COLORS } from "@/src/constant";
+import AppLockGate from "@/src/components/app-lock-gate";
 
 const queryClient = new QueryClient();
 
@@ -18,6 +19,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="(auth)" />
         </Stack>
+        <AppLockGate />
       </QueryClientProvider>
     </>
   );
