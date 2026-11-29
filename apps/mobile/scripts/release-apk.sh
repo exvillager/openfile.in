@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Build the Android APK and publish it as a GitHub Release (tag mobile-v<version>).
 #
-#   ./release-apk.sh             build + publish
-#   ./release-apk.sh --no-build  publish the existing dist/openfile-<version>.apk
-#   ./release-apk.sh --dry-run   check everything, print what would happen, publish nothing
+#   ./scripts/release-apk.sh             build + publish
+#   ./scripts/release-apk.sh --no-build  publish the existing dist/openfile-<version>.apk
+#   ./scripts/release-apk.sh --dry-run   check everything, print what would happen, publish nothing
 #
 # The version comes from apps/mobile/package.json, so bump it (and merge) first.
 # Uses the gh account in $GH_USER (default: exvillager) without switching the active account.
 set -euo pipefail
 
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."  # run from apps/mobile, wherever the script is called from
 
 REPO="exvillager/openfile.in"
 GH_USER="${GH_USER:-exvillager}"
@@ -44,7 +44,7 @@ if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
 fi
 
 if [ "$BUILD" = 1 ]; then
-  ./build-local.sh release
+  ./scripts/build-local.sh release
 fi
 [ -f "$APK" ] || fail "$APK not found (run without --no-build)"
 

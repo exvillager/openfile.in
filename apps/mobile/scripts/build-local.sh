@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
+# Local Android build with JDK 17: ./scripts/build-local.sh [release|debug]
+# Output: dist/openfile-<version>.apk (plus Gradle's android/app/build/outputs/apk/...).
 set -euo pipefail
 
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."  # run from apps/mobile, wherever the script is called from
 
 BUILD_TYPE="${1:-release}"
 
