@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -16,6 +16,7 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import type { FileItem } from "@/src/api/links-api";
 import { getDecryptedUri } from "@/src/utils/crypto";
 import { getFileKind } from "@/src/utils/file-utils";
+import { formatProgress, useDecryptProgress } from "@/src/utils/use-decrypt-progress";
 
 interface Props {
   files: FileItem[];
@@ -85,37 +86,148 @@ export default function MediaViewer({
 
   const { width, height } = useWindowDimensions();
   const [dragX] = useState(() => new Animated.Value(0));
-  const pan = useMemo(
-    () =>
-      PanResponder.create({
-        // Only claim clearly horizontal drags, so taps and vertical moves pass through.
-        // On videos, ignore drags starting in the bottom area where the seek bar lives.
-        onMoveShouldSetPanResponder: (_, g) =>
-          Math.abs(g.dx) > 15 &&
+  // Image zoom (pinch / double-tap / pan while zoomed). Animated values drive the transform;
+  // `zoom` mirrors them for gesture math (refs are only touched inside gesture handlers/effects).
+  const [scale] = useState(() => new Animated.Value(1));
+  const [panX] = useState(() => new Animated.Value(0));
+  const [panY] = useState(() => new Animated.Value(0));
+  const zoom = useRef({
+    s: 1,
+    x: 0,
+    y: 0,
+    pinch: null as null | { dist: number; s: number },
+    panBase: null as null | { dx: number; dy: number; x: number; y: number },
+    moved: false,
+    swiping: false,
+    lastTap: 0,
+  });
+
+  // Every file starts unzoomed.
+  useEffect(() => {
+    const z = zoom.current;
+    Object.assign(z, { s: 1, x: 0, y: 0, pinch: null, panBase: null });
+    scale.setValue(1);
+    panX.setValue(0);
+    panY.setValue(0);
+  }, [file?.id, scale, panX, panY]);
+
+  const pan = useMemo(() => {
+    const isImage = kind === "image";
+    const clampPan = (x: number, y: number, s: number) => {
+      const mx = ((s - 1) * width) / 2;
+      const my = ((s - 1) * height) / 2;
+      return [Math.max(-mx, Math.min(mx, x)), Math.max(-my, Math.min(my, y))];
+    };
+    const animateZoom = (s: number) => {
+      const z = zoom.current;
+      Object.assign(z, { s, x: 0, y: 0 });
+      Animated.parallel([
+        Animated.spring(scale, { toValue: s, useNativeDriver: true }),
+        Animated.spring(panX, { toValue: 0, useNativeDriver: true }),
+        Animated.spring(panY, { toValue: 0, useNativeDriver: true }),
+      ]).start();
+    };
+    const resetDrag = () => Animated.spring(dragX, { toValue: 0, useNativeDriver: true }).start();
+
+    return PanResponder.create({
+      // Images claim every touch (for double-tap and pinch). Videos only claim clearly
+      // horizontal swipes that don't start on the bottom seek-bar area.
+      onStartShouldSetPanResponder: () => isImage,
+      onMoveShouldSetPanResponder: (_, g) =>
+        isImage ||
+        (Math.abs(g.dx) > 15 &&
           Math.abs(g.dx) > Math.abs(g.dy) * 2 &&
-          !(kind === "video" && g.y0 > height - VIDEO_CONTROLS_HEIGHT),
-        onPanResponderMove: (_, g) => {
+          !(kind === "video" && g.y0 > height - VIDEO_CONTROLS_HEIGHT)),
+      onPanResponderGrant: () => {
+        Object.assign(zoom.current, { moved: false, swiping: false, pinch: null, panBase: null });
+      },
+      onPanResponderMove: (e, g) => {
+        const z = zoom.current;
+        const touches = e.nativeEvent.touches;
+        if (Math.abs(g.dx) > 8 || Math.abs(g.dy) > 8) z.moved = true;
+
+        // Two fingers: pinch-zoom (images only).
+        if (isImage && touches.length >= 2) {
+          z.moved = true;
+          z.panBase = null;
+          const dist = Math.hypot(
+            touches[0].pageX - touches[1].pageX,
+            touches[0].pageY - touches[1].pageY,
+          );
+          if (!z.pinch) z.pinch = { dist, s: z.s };
+          z.s = Math.max(1, Math.min(MAX_ZOOM, (z.pinch.s * dist) / z.pinch.dist));
+          [z.x, z.y] = clampPan(z.x, z.y, z.s);
+          scale.setValue(z.s);
+          panX.setValue(z.x);
+          panY.setValue(z.y);
+          return;
+        }
+        z.pinch = null;
+
+        // One finger while zoomed: move the image around.
+        if (isImage && z.s > 1.01) {
+          if (!z.panBase) z.panBase = { dx: g.dx, dy: g.dy, x: z.x, y: z.y };
+          [z.x, z.y] = clampPan(
+            z.panBase.x + g.dx - z.panBase.dx,
+            z.panBase.y + g.dy - z.panBase.dy,
+            z.s,
+          );
+          panX.setValue(z.x);
+          panY.setValue(z.y);
+          return;
+        }
+
+        // Not zoomed: horizontal swipe to the previous/next file.
+        if (z.swiping || (Math.abs(g.dx) > 15 && Math.abs(g.dx) > Math.abs(g.dy) * 2)) {
+          z.swiping = true;
           // Resist dragging past the first/last file.
           const atEdge = (g.dx > 0 && !hasPrev) || (g.dx < 0 && !hasNext);
           dragX.setValue(atEdge ? g.dx / 4 : g.dx);
-        },
-        onPanResponderRelease: (_, g) => {
-          const swipe = Math.abs(g.dx) > width * 0.2 || Math.abs(g.vx) > 0.5;
-          if (swipe && g.dx < 0 && hasNext) {
-            dragX.setValue(0);
-            onIndexChange(index + 1);
-          } else if (swipe && g.dx > 0 && hasPrev) {
-            dragX.setValue(0);
-            onIndexChange(index - 1);
+        }
+      },
+      onPanResponderRelease: (_, g) => {
+        const z = zoom.current;
+        z.pinch = null;
+        z.panBase = null;
+
+        // Tap on an image: double-tap toggles zoom.
+        if (isImage && !z.moved) {
+          const now = Date.now();
+          if (now - z.lastTap < DOUBLE_TAP_MS) {
+            z.lastTap = 0;
+            animateZoom(z.s > 1.01 ? 1 : DOUBLE_TAP_ZOOM);
           } else {
-            Animated.spring(dragX, { toValue: 0, useNativeDriver: true }).start();
+            z.lastTap = now;
           }
-        },
-        onPanResponderTerminate: () =>
-          Animated.spring(dragX, { toValue: 0, useNativeDriver: true }).start(),
-      }),
-    [kind, height, width, hasPrev, hasNext, index, onIndexChange, dragX],
-  );
+          return;
+        }
+        // Pinched back to (almost) 1x: snap to exactly 1x.
+        if (isImage && z.s <= 1.01 && !z.swiping) {
+          if (z.s !== 1 || z.x || z.y) animateZoom(1);
+          return;
+        }
+        if (!z.swiping) return;
+
+        const swipe = Math.abs(g.dx) > width * 0.2 || Math.abs(g.vx) > 0.5;
+        if (swipe && g.dx < 0 && hasNext) {
+          dragX.setValue(0);
+          onIndexChange(index + 1);
+        } else if (swipe && g.dx > 0 && hasPrev) {
+          dragX.setValue(0);
+          onIndexChange(index - 1);
+        } else {
+          resetDrag();
+        }
+      },
+      onPanResponderTerminate: () => {
+        resetDrag();
+        if (zoom.current.s <= 1.01) animateZoom(1);
+      },
+    });
+  }, [kind, height, width, hasPrev, hasNext, index, onIndexChange, dragX, scale, panX, panY]);
+
+  const progress = useDecryptProgress(file?.id, !(loaded?.fileId === file?.id));
+  const progressLabel = formatProgress(progress);
 
   if (!file) return null;
 
@@ -135,17 +247,30 @@ export default function MediaViewer({
           }}
         >
           {!current ? (
-            <ActivityIndicator size="large" color="#fff" />
+            <View className="items-center" style={{ gap: 10 }}>
+              <ActivityIndicator size="large" color="#fff" />
+              {progressLabel ? (
+                <Text className="text-zinc-300 text-sm">Downloading {progressLabel}</Text>
+              ) : null}
+            </View>
           ) : "error" in current ? (
             <Text className="text-red-400 text-sm px-8 text-center">{current.error}</Text>
           ) : kind === "video" ? (
             <ViewerVideo key={current.uri} uri={current.uri} muted={muted} />
           ) : (
-            <Image
-              source={{ uri: current.uri }}
-              style={{ width: "100%", height: "100%" }}
-              resizeMode="contain"
-            />
+            <Animated.View
+              style={{
+                width: "100%",
+                height: "100%",
+                transform: [{ translateX: panX }, { translateY: panY }, { scale }],
+              }}
+            >
+              <Image
+                source={{ uri: current.uri }}
+                style={{ width: "100%", height: "100%" }}
+                resizeMode="contain"
+              />
+            </Animated.View>
           )}
         </Animated.View>
 
@@ -221,6 +346,10 @@ function ViewerVideo({ uri, muted }: { uri: string; muted: boolean }) {
     />
   );
 }
+
+const MAX_ZOOM = 4;
+const DOUBLE_TAP_ZOOM = 2.5;
+const DOUBLE_TAP_MS = 280;
 
 /** Bottom strip where expo-video's native seek bar/controls are; swipes there are left to it. */
 const VIDEO_CONTROLS_HEIGHT = 140;
