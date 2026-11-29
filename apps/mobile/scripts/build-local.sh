@@ -12,6 +12,13 @@ if command -v brew >/dev/null && brew --prefix openjdk@17 >/dev/null 2>&1; then
   export PATH="$JAVA_HOME/bin:$PATH"
 fi
 
+# Release builds must be signed with the private key (see plugins/with-release-signing.js);
+# a debug-signed release APK wouldn't install as an update over the real app.
+if [ "$BUILD_TYPE" = "release" ] && [ ! -f "$HOME/.openfile/signing.properties" ]; then
+  echo "✗ ~/.openfile/signing.properties not found: release builds need the OpenFile signing key." >&2
+  exit 1
+fi
+
 echo "Generating native android/ project..."
 npx expo prebuild --platform android
 

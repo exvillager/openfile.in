@@ -55,6 +55,23 @@ if [ -n "$AAPT" ]; then
   [ "$APK_VERSION" = "$VERSION" ] || fail "$APK is version '$APK_VERSION', expected '$VERSION'"
 fi
 
+# Make sure the APK is signed with the private OpenFile key (not the debug key), so it installs
+# as an update over the real app.
+SIGNING="$HOME/.openfile/signing.properties"
+[ -f "$SIGNING" ] || fail "$SIGNING not found"
+APKSIGNER="$(ls "$HOME"/Library/Android/sdk/build-tools/*/apksigner 2>/dev/null | tail -1 || true)"
+if [ -n "$APKSIGNER" ]; then
+  JDK17="$(brew --prefix openjdk@17 2>/dev/null)/libexec/openjdk.jdk/Contents/Home"
+  KEY_SHA="$("$JDK17/bin/keytool" -list -v \
+    -keystore "$(sed -n 's/^storeFile=//p' "$SIGNING")" \
+    -alias "$(sed -n 's/^keyAlias=//p' "$SIGNING")" \
+    -storepass:file <(sed -n 's/^storePassword=//p' "$SIGNING") 2>/dev/null |
+    sed -n 's/.*SHA256: *//p' | head -1 | tr -d ':' | tr 'A-F' 'a-f')"
+  APK_SHA="$(JAVA_HOME="$JDK17" "$APKSIGNER" verify --print-certs "$APK" 2>/dev/null |
+    sed -n 's/.*certificate SHA-256 digest: *//p' | head -1)"
+  [ -n "$KEY_SHA" ] && [ "$KEY_SHA" = "$APK_SHA" ] || fail "$APK is not signed with the OpenFile release key"
+fi
+
 # Release notes: commits since the previous mobile release.
 PREV_TAG="$(git tag --list 'mobile-v*' --sort=-v:refname | grep -vx "$TAG" | head -1 || true)"
 NOTES_ARGS=(--generate-notes)
