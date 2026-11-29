@@ -21,7 +21,8 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.exvillager.openfile"
+      "package": "com.exvillager.openfile",
+      "allowBackup": false
     },
     "web": {
       "output": "static",

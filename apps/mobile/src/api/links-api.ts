@@ -1,12 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
-import { Alert } from "react-native";
 import { API_URL } from "../constant";
-
-function checkUnauthorized(res: Response) {
-  if (res.status === 403) {
-    Alert.alert("Unauthorized", "You're not authorized to do this.");
-  }
-}
+import { checkUnauthorized } from "./auth-guard";
 
 export interface Link {
   id: string;
