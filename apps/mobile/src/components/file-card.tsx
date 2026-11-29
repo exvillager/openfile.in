@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { View, Text, Alert, TouchableOpacity, ActivityIndicator } from "react-native";
+import { View, Text, Alert, TouchableOpacity, ActivityIndicator, Pressable } from "react-native";
+import * as Haptics from "expo-haptics";
 import { useQueryClient } from "@tanstack/react-query";
 import type { FileItem } from "@/src/api/links-api";
-import { decryptAndSave, removeDecrypted } from "@/src/utils/crypto";
+import { decryptAndSave, isDecryptedSaved, removeDecrypted } from "@/src/utils/crypto";
 import { formatBytes, getFileExt, getExtStyle, isImage, isVideo } from "@/src/utils/file-utils";
 import FileCardActions from "./file-card-actions";
-import { AntDesign } from "@expo/vector-icons";
+import FileCardMenu from "./file-card-menu";
+import { Entypo } from "@expo/vector-icons";
 import { useDeleteFile } from "../api/api";
 import { COLORS } from "@/src/constant";
 
@@ -17,7 +19,7 @@ interface Props {
   iv: string;
   /** Opens the fullscreen viewer at this file. */
   onOpen: () => void;
-  /** Hidden files stay listed but are skipped when stepping through the viewer. */
+  /** Hidden files are listed only under the "Hidden" filter. */
   isHidden: boolean;
   onToggleHidden: () => void;
 }
@@ -33,6 +35,8 @@ export default function FileCard({
   onToggleHidden,
 }: Props) {
   const [isProcessing, setIsProcessing] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [isSaved, setIsSaved] = useState<boolean | null>(null);
 
   const queryClient = useQueryClient();
   const { mutateAsync: deleteFile, isPending: isDeleting } = useDeleteFile();
@@ -64,6 +68,27 @@ export default function FileCard({
     }
   }
 
+  function handleLongPress() {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    openMenu();
+  }
+
+  function openMenu() {
+    setIsSaved(null);
+    setMenuOpen(true);
+    isDecryptedSaved(file.id)
+      .then(setIsSaved)
+      .catch(() => setIsSaved(false));
+  }
+
+  async function handleClearSaved() {
+    try {
+      await removeDecrypted(file.id);
+    } catch (e) {
+      Alert.alert("Error", e instanceof Error ? e.message : String(e));
+    }
+  }
+
   function handleDelete() {
     Alert.alert(
       "Delete file",
@@ -88,7 +113,13 @@ export default function FileCard({
   }
 
   return (
-    <View className={`bg-zinc-900 rounded-xl overflow-hidden ${isHidden ? "opacity-60" : ""}`}>
+    // Long-press anywhere on the card opens the same menu as the ⋮ button.
+    <Pressable
+      onLongPress={handleLongPress}
+      delayLongPress={350}
+      className="bg-zinc-900 rounded-xl overflow-hidden"
+      style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
+    >
       <View className="p-4" style={{ gap: 12 }}>
         <View className="flex-row items-center" style={{ gap: 12 }}>
           <View className={`w-10 h-10 rounded-xl items-center justify-center ${getExtStyle(ext)}`}>
@@ -100,20 +131,13 @@ export default function FileCard({
             </Text>
             <Text className="text-zinc-500 text-xs mt-0.5">{formatBytes(file.size)}</Text>
           </View>
-          <TouchableOpacity onPress={onToggleHidden} hitSlop={8}>
-            <AntDesign
-              name={isHidden ? "eye-invisible" : "eye"}
-              size={16}
-              color={isHidden ? COLORS.warning : COLORS.iconSubtle}
-            />
-          </TouchableOpacity>
-          <TouchableOpacity onPress={handleDelete} disabled={isDeleting} hitSlop={8}>
-            {isDeleting ? (
-              <ActivityIndicator size="small" color="red" />
-            ) : (
-              <AntDesign name="delete" size={16} color={"red"} />
-            )}
-          </TouchableOpacity>
+          {isDeleting ? (
+            <ActivityIndicator size="small" color="red" />
+          ) : (
+            <TouchableOpacity onPress={openMenu} hitSlop={10}>
+              <Entypo name="dots-three-vertical" size={16} color={COLORS.iconSubtle} />
+            </TouchableOpacity>
+          )}
         </View>
 
         <FileCardActions
@@ -123,6 +147,17 @@ export default function FileCard({
           onDownload={handleDownload}
         />
       </View>
-    </View>
+
+      <FileCardMenu
+        visible={menuOpen}
+        fileName={file.name}
+        isHidden={isHidden}
+        isSaved={isSaved}
+        onClose={() => setMenuOpen(false)}
+        onToggleHidden={onToggleHidden}
+        onClearSaved={handleClearSaved}
+        onDelete={handleDelete}
+      />
+    </Pressable>
   );
 }

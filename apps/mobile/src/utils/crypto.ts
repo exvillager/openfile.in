@@ -66,3 +66,7 @@ export const decryptAndSave = async (
 };
 
 export const removeDecrypted = (fileId: string): Promise<boolean> => FileVault.remove(fileId);
+
+/** Whether a decrypted copy of this file is stored on the device. */
+export const isDecryptedSaved = async (fileId: string): Promise<boolean> =>
+  !!(await FileVault.getCachedUri(fileId));
