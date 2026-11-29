@@ -18,4 +18,15 @@ BUILD_TYPE_CAP="$(printf '%s' "$BUILD_TYPE" | awk '{print toupper(substr($0,1,1)
 cd android
 ./gradlew "assemble${BUILD_TYPE_CAP}"
 
-echo "Done. APK at: android/app/build/outputs/apk/${BUILD_TYPE}/"
+cd ..
+
+# Gradle always writes app-<type>.apk (overwritten each build). Keep a versioned copy in dist/
+# (gitignored), e.g. dist/openfile-1.2.1.apk or dist/openfile-1.2.1-debug.apk.
+VERSION="$(node -p "require('./package.json').version")"
+SUFFIX=""
+if [ "$BUILD_TYPE" != "release" ]; then SUFFIX="-${BUILD_TYPE}"; fi
+OUT="dist/openfile-${VERSION}${SUFFIX}.apk"
+mkdir -p dist
+cp "android/app/build/outputs/apk/${BUILD_TYPE}/app-${BUILD_TYPE}.apk" "$OUT"
+
+echo "Done. APK at: apps/mobile/${OUT}"
