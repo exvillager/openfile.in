@@ -17,7 +17,7 @@ export class UserSQL implements IUserRepository {
   }
 
   //
-  async findUserId(id: number) {
+  async findUserId(id: string) {
     const query = ` SELECT * FROM "User" where "id" = $1 `;
     const values = [id];
     const result = await this.pool.query(query, values);
@@ -33,7 +33,15 @@ export class UserSQL implements IUserRepository {
   }
 
   //
-  async findUserAndPlanName(userId: number) {
+  async findUserByUsername(username: string) {
+    const query = ` SELECT * FROM "User" where "username" = $1 `;
+    const values = [username];
+    const result = await this.pool.query(query, values);
+    return result.rows[0] || null;
+  }
+
+  //
+  async findUserAndPlanName(userId: string) {
     const query = `
          SELECT u.id,u.name,u.email,u.avatar, s.PlanName FROM users AS u
          LEFT JOIN subscription AS s ON u.id = s.userId

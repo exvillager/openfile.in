@@ -5,7 +5,7 @@ import { randomUUIDv7 } from "bun";
 import "./server";
 
 interface Link {
-  id: number;
+  id: string;
   token: string;
   url: string;
 }
@@ -135,7 +135,7 @@ describe("DELETE /api/v1/link/:id", () => {
       }),
     });
 
-    const { id }: Link = await linkResponse.json();
+    const { id } = (await linkResponse.json()) as Link;
 
     expect(linkResponse.status).toBe(201);
 
@@ -247,7 +247,7 @@ describe("Validate Token check", () => {
       }),
     });
 
-    const data = await createResponse.json();
+    const data = (await createResponse.json()) as Link;
     expect(createResponse.status).toBe(201);
 
     // Validate the token

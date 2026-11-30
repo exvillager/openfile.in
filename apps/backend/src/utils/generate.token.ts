@@ -1,6 +1,8 @@
 import * as jwt from "jsonwebtoken";
-import type { StringValue } from "ms";
 import { User } from "../interface/user.interface";
+
+// Same as ms's StringValue, taken from jsonwebtoken so we don't depend on @types/ms being hoisted.
+type StringValue = Extract<jwt.SignOptions["expiresIn"], string>;
 
 export const generateAccessAndRefreshToken = async (
   user: User,

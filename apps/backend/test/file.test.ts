@@ -5,7 +5,7 @@ import { randomUUIDv7, sleep } from "bun";
 import "./server";
 
 interface Link {
-  id: number;
+  id: string;
   token: string;
   url: string;
 }
@@ -113,7 +113,7 @@ describe("** File upload constraints **", () => {
       }),
     });
     expect(createResponse.status).toBe(201);
-    const { token }: Link = await createResponse.json();
+    const { token } = (await createResponse.json()) as Link;
 
     // First upload URL - should work .
     // upload count increaes to 1
@@ -176,7 +176,7 @@ describe("** File upload constraints **", () => {
       }),
     });
     expect(createResponse.status).toBe(201);
-    const { token }: Link = await createResponse.json();
+    const { token } = (await createResponse.json()) as Link;
 
     // Sleep for 31 seconds to let the link expire
     console.log("Waiting for link to expire...");

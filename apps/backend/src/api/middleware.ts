@@ -40,7 +40,8 @@ export class DieselMiddlewares {
     return DieselMiddlewares.instance;
   }
 
-  authJwt = async (c: ContextType) => {
+  // Promise<undefined> (not void) so it fits diesel's handlerFunction when used as route middleware.
+  authJwt = async (c: ContextType): Promise<undefined> => {
     try {
       let token = c.req?.headers.get("Authorization") ?? c.cookies?.accessToken;
 

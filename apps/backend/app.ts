@@ -50,7 +50,7 @@ export function createApp() {
     })
 
     // Prometheus metrics
-    .addHooks("onSend", async (ctx, res) => {
+    .addHooks("onSend", async (ctx, res): Promise<undefined> => {
       if (!res) return;
       const duration = (Date.now() - (ctx.get<number>("_start") ?? Date.now())) / 1000;
       const path = metricsPath(ctx.req.url);

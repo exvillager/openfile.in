@@ -6,6 +6,7 @@
       "target": "esnext",
       "module": "esnext",
       "moduleResolution": "bundler",
+      "moduleDetection": "force",
       "outDir": "./build",
       "emitDecoratorMetadata": true,
       "experimentalDecorators": true,
