@@ -13,27 +13,40 @@ import kotlinx.coroutines.withContext
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.FilterInputStream
+import java.io.InputStream
+import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Private on-disk vault of decrypted files.
+ * Private on-disk vault of downloaded files, encrypted at rest.
  *
- * Files live in `filesDir/vault/<fileId>/<name>`: app-internal storage, which is not visible
- * to file managers, the gallery or other apps, and is not purged by the OS under storage
- * pressure (unlike cacheDir). A file is downloaded + decrypted once, natively and streamed,
- * then reused on every later open.
+ * Layout (app-internal storage: not visible to file managers, the gallery or other apps):
+ * - `filesDir/vault/<id>/data.enc` — the server ciphertext, exactly as downloaded.
+ * - `filesDir/vault/<id>/meta` — {name, mode, key, iv}, wrapped with a non-exportable Android
+ *   Keystore key ([VaultKeys]). Written last, so it doubles as the "entry complete" marker.
+ * - `cacheDir/vault-view/<id>/<name>` — short-lived plaintext copy for the viewer / share sheet.
+ *   Deleted by [clearViews] (viewer closed), on every module start, and with its entry.
+ *
+ * A file is downloaded once; later opens only decrypt locally (no network).
  */
 class FileVaultModule : Module() {
   private val locks = ConcurrentHashMap<String, Mutex>()
 
+  private val context
+    get() = appContext.reactContext ?: throw VaultException("No app context")
+
   private val vaultDir: File
-    get() = File(appContext.reactContext?.filesDir ?: throw VaultException("No app context"), "vault")
+    get() = File(context.filesDir, "vault")
 
   private val tmpDir: File
     get() = File(vaultDir, ".tmp")
+
+  private val viewDir: File
+    get() = File(context.cacheDir, "vault-view")
 
   override fun definition() = ModuleDefinition {
     Name("FileVault")
@@ -41,34 +54,52 @@ class FileVaultModule : Module() {
     Events("onProgress")
 
     OnCreate {
-      // Leftovers from a download that was killed mid-way.
-      runCatching { tmpDir.deleteRecursively() }
+      runCatching {
+        // Leftovers from a download that was killed mid-way, and plaintext views.
+        tmpDir.deleteRecursively()
+        viewDir.deleteRecursively()
+        // Entries without meta: incomplete, or plaintext files from vault v1 (app < 2.1.0).
+        vaultDir.listFiles()?.filter { it.isDirectory && !File(it, META).isFile }?.forEach { it.deleteRecursively() }
+      }
+    }
+
+    AsyncFunction("has") Coroutine { fileId: String ->
+      withContext(Dispatchers.IO) { entryFiles(safeId(fileId)) != null }
     }
 
     AsyncFunction("getCachedUri") Coroutine { fileId: String ->
-      withContext(Dispatchers.IO) { cachedFile(fileId)?.let { touch(it); uriOf(it) } }
+      withContext(Dispatchers.IO) {
+        val id = safeId(fileId)
+        lockFor(id).withLock { openView(id)?.let { uriOf(it) } }
+      }
     }
 
     AsyncFunction("downloadAndDecrypt") Coroutine { fileId: String, fileName: String, url: String, key: String, iv: String ->
       withContext(Dispatchers.IO) {
         val id = safeId(fileId)
-        locks.getOrPut(id) { Mutex() }.withLock {
+        lockFor(id).withLock {
           // Another call for the same file may have finished while we waited on the lock.
-          cachedFile(fileId)?.let {
-            touch(it)
-            return@withLock uriOf(it)
-          }
+          openView(id)?.let { return@withLock uriOf(it) }
           uriOf(fetchAndDecrypt(fileId, id, fileName, url, decodeB64Url(key), decodeB64Url(iv)))
         }
       }
     }
 
     AsyncFunction("remove") Coroutine { fileId: String ->
-      withContext(Dispatchers.IO) { File(vaultDir, safeId(fileId)).deleteRecursively() }
+      withContext(Dispatchers.IO) {
+        val id = safeId(fileId)
+        File(viewDir, id).deleteRecursively()
+        File(vaultDir, id).deleteRecursively()
+      }
     }
 
     AsyncFunction("clear") Coroutine { ->
-      withContext(Dispatchers.IO) { vaultDir.deleteRecursively() }
+      withContext(Dispatchers.IO) { viewDir.deleteRecursively() && vaultDir.deleteRecursively() }
+    }
+
+    // Deletes all plaintext view copies; the encrypted entries stay.
+    AsyncFunction("clearViews") Coroutine { ->
+      withContext(Dispatchers.IO) { viewDir.deleteRecursively() }
     }
 
     AsyncFunction("getSize") Coroutine { ->
@@ -84,20 +115,58 @@ class FileVaultModule : Module() {
         for (f in files.dropLast(1)) {
           if (total <= maxBytes.toLong()) break
           total -= f.length()
-          f.parentFile?.deleteRecursively()
+          val dir = f.parentFile ?: continue
+          File(viewDir, dir.name).deleteRecursively()
+          dir.deleteRecursively()
         }
         total.toDouble()
       }
     }
   }
 
+  private fun lockFor(id: String) = locks.getOrPut(id) { Mutex() }
+
+  /** Plaintext copy of a vault entry for viewing: reused if present, else decrypted from disk. */
+  private fun openView(id: String): File? {
+    val (data, meta) = entryFiles(id) ?: return null
+    File(viewDir, id).listFiles()?.firstOrNull { it.isFile && !it.name.endsWith(PART) }?.let {
+      touch(data)
+      return it
+    }
+    val m = try {
+      Meta.parse(VaultKeys.unwrap(meta.readBytes(), id))
+    } catch (e: Exception) {
+      // Keystore key gone or meta tampered with: the entry is unreadable, drop it.
+      File(vaultDir, id).deleteRecursively()
+      return null
+    }
+    val dir = File(viewDir, id).apply { mkdirs() }
+    val part = File(dir, "${System.nanoTime()}$PART")
+    try {
+      decryptFile(data, part, m.key, m.iv, m.mode)
+      val dest = File(dir, safeName(m.name))
+      if (!part.renameTo(dest)) throw VaultException("Could not prepare file for viewing")
+      touch(data)
+      return dest
+    } catch (e: CodedException) {
+      throw e
+    } catch (e: java.security.GeneralSecurityException) {
+      File(vaultDir, id).deleteRecursively()
+      throw VaultException("Saved copy is corrupted; open the file again to re-download it", e)
+    } finally {
+      part.delete()
+    }
+  }
+
   /**
-   * 12-byte IV: always AES-GCM, streamed straight from the network into the decrypted file.
+   * 12-byte IV: always AES-GCM, decrypted while streaming from the network (the ciphertext is
+   * teed to tmp at the same time, since that is what the vault keeps).
    * 16-byte IV: may be AES-GCM (web always encrypts GCM, whatever the IV) or legacy AES-CBC,
    * so the ciphertext is saved to private tmp first, then GCM is tried (its tag is definitive)
    * and CBC is the fallback — mirroring the web client's decrypt fallback, without re-downloading.
    */
   private fun fetchAndDecrypt(fileId: String, id: String, fileName: String, url: String, key: ByteArray, iv: ByteArray): File {
+    var mode = VaultCipher.Mode.GCM
     tmpDir.mkdirs()
     val stamp = System.nanoTime()
     val plain = File(tmpDir, "$id.$stamp.part")
@@ -134,23 +203,34 @@ class FileVaultModule : Module() {
           }
         }
         try {
-          decryptFile(cipherFile, plain, key, iv, VaultCipher.Mode.GCM)
+          decryptFile(cipherFile, plain, key, iv, mode)
         } catch (e: javax.crypto.AEADBadTagException) {
-          decryptFile(cipherFile, plain, key, iv, VaultCipher.Mode.CBC)
+          mode = VaultCipher.Mode.CBC
+          decryptFile(cipherFile, plain, key, iv, mode)
         }
       } else {
-        conn.inputStream.buffered(BUF).use { input ->
-          BufferedOutputStream(FileOutputStream(plain), BUF).use { out ->
-            VaultCipher.decrypt(input, out, key, iv, VaultCipher.Mode.GCM, progress)
+        BufferedOutputStream(FileOutputStream(cipherFile), BUF).use { copy ->
+          TeeInputStream(conn.inputStream.buffered(BUF), copy).use { input ->
+            BufferedOutputStream(FileOutputStream(plain), BUF).use { out ->
+              VaultCipher.decrypt(input, out, key, iv, mode, progress)
+            }
           }
         }
       }
 
+      // Store: ciphertext first, wrapped meta last (its presence marks the entry complete).
       val dir = File(vaultDir, id)
       dir.deleteRecursively()
       dir.mkdirs()
-      val dest = File(dir, safeName(fileName))
-      if (!plain.renameTo(dest)) throw VaultException("Could not move decrypted file into vault")
+      if (!cipherFile.renameTo(File(dir, DATA))) throw VaultException("Could not move file into vault")
+      val metaTmp = File(dir, "$META$PART")
+      metaTmp.writeBytes(VaultKeys.wrap(Meta(fileName, mode, key, iv).toBytes(), id))
+      if (!metaTmp.renameTo(File(dir, META))) throw VaultException("Could not write vault entry")
+
+      // The plaintext we just produced becomes the first view copy (no second decrypt).
+      val view = File(viewDir, id).apply { deleteRecursively(); mkdirs() }
+      val dest = File(view, safeName(fileName))
+      if (!plain.renameTo(dest)) throw VaultException("Could not prepare file for viewing")
       return dest
     } catch (e: CodedException) {
       throw e
@@ -173,13 +253,19 @@ class FileVaultModule : Module() {
     }
   }
 
-  private fun cachedFile(fileId: String): File? =
-    File(vaultDir, safeId(fileId)).listFiles()?.firstOrNull { it.isFile }
+  /** (data.enc, meta) of a complete vault entry, or null. */
+  private fun entryFiles(id: String): Pair<File, File>? {
+    val dir = File(vaultDir, id)
+    val data = File(dir, DATA)
+    val meta = File(dir, META)
+    return if (data.isFile && meta.isFile) data to meta else null
+  }
 
+  /** data.enc of every complete entry. */
   private fun entries(): List<File> =
     vaultDir.listFiles()
       ?.filter { it.isDirectory && it.name != ".tmp" }
-      ?.flatMap { d -> d.listFiles()?.filter { it.isFile } ?: emptyList() }
+      ?.mapNotNull { entryFiles(it.name)?.first }
       ?: emptyList()
 
   private fun touch(f: File) {
@@ -206,6 +292,9 @@ class FileVaultModule : Module() {
 
   private companion object {
     const val BUF = 64 * 1024
+    const val DATA = "data.enc"
+    const val META = "meta"
+    const val PART = ".part"
     val ID_RE = Regex("^[A-Za-z0-9_-]{1,128}$")
     val NAME_RE = Regex("[^A-Za-z0-9._-]")
   }
@@ -213,3 +302,15 @@ class FileVaultModule : Module() {
 
 class VaultException(message: String, cause: Throwable? = null) :
   CodedException("ERR_FILE_VAULT", message, cause)
+
+/** Copies every byte read from [input] into [copy]. */
+private class TeeInputStream(input: InputStream, private val copy: OutputStream) : FilterInputStream(input) {
+  override fun read(): Int = super.read().also { if (it >= 0) copy.write(it) }
+
+  override fun read(b: ByteArray, off: Int, len: Int): Int =
+    super.read(b, off, len).also { if (it > 0) copy.write(b, off, it) }
+
+  override fun skip(n: Long): Long = throw UnsupportedOperationException("skip would bypass the copy")
+
+  override fun markSupported() = false
+}

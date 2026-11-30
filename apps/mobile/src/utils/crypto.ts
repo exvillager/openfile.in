@@ -31,8 +31,9 @@ const getSignedUrl = async (fileUrl: string, fileId: string, token: string): Pro
 };
 
 /**
- * Returns a file:// URI of the decrypted file. Decrypted once (natively, streamed) into the
- * app-private vault, then reused on every later open without network or decryption.
+ * Returns a file:// URI of a temporary decrypted copy. Downloaded once (natively, streamed)
+ * into the app-private vault, where it is kept encrypted; later opens only decrypt locally.
+ * Call clearDecryptedViews() when done viewing.
  */
 export const getDecryptedUri = async (
   fileUrl: string,
@@ -67,6 +68,8 @@ export const decryptAndSave = async (
 
 export const removeDecrypted = (fileId: string): Promise<boolean> => FileVault.remove(fileId);
 
-/** Whether a decrypted copy of this file is stored on the device. */
-export const isDecryptedSaved = async (fileId: string): Promise<boolean> =>
-  !!(await FileVault.getCachedUri(fileId));
+/** Whether a saved copy of this file is stored on the device. */
+export const isDecryptedSaved = (fileId: string): Promise<boolean> => FileVault.has(fileId);
+
+/** Deletes the temporary decrypted copies made for viewing/sharing. */
+export const clearDecryptedViews = (): Promise<boolean> => FileVault.clearViews();
