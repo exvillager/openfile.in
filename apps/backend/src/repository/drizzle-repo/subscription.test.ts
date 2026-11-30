@@ -8,7 +8,8 @@ import { uuidv7 } from "uuidv7";
 describe("SubscriptionRepositoryDrizzle", () => {
   const mockClient = createDBClient("drizzle") as DrizzleClient;
   let repo: SubscriptionRepositoryDrizzle;
-  const userId = 1;
+  // ids are UUIDs in the schema
+  const userId = "00000000-0000-0000-0000-000000000001";
   const now = new Date();
 
   beforeAll(() => {

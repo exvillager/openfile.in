@@ -31,7 +31,7 @@ interface FileItem {
 
 export async function deleteFiles(files: FileItem[], linkId: string) {
   const db = createDBClient("drizzle") as DrizzleClient;
-  const updatePromises = [];
+  const updatePromises: PromiseLike<unknown>[] = [];
 
   for (const file of files) {
     try {

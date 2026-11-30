@@ -7,7 +7,8 @@ import { uuidv7 } from "uuidv7";
 describe("LinkRepositoryDrizzle", () => {
   const mockClient = createDBClient("drizzle") as DrizzleClient;
   let repo: LinkRepositoryDrizzle;
-  let userId = 1;
+  // ids are UUIDs in the schema
+  let userId = "00000000-0000-0000-0000-000000000001";
   let now = new Date();
 
   beforeAll(() => {
@@ -30,7 +31,7 @@ describe("LinkRepositoryDrizzle", () => {
       })) || [];
 
     expect(link).not.toBeNull();
-    expect(link.token).toBe(token);
+    expect(link!.token).toBe(token);
     expect(user).not.toBeNull();
   });
 
@@ -98,7 +99,7 @@ describe("LinkRepositoryDrizzle", () => {
         linkCountexpireAt: now,
       })) || [];
 
-    const uploadCount = await repo.findLinkUploadCount(link.id);
+    const uploadCount = await repo.findLinkUploadCount(link!.id);
     expect(uploadCount).not.toBeNull();
     expect(uploadCount?.uploadCount).toBeDefined();
   });
@@ -118,7 +119,7 @@ describe("LinkRepositoryDrizzle", () => {
         linkCountexpireAt: now,
       })) || [];
 
-    const result = await repo.findLinkWithFilesByTokenAndUserId(link.id, token, userId, 0, 10);
+    const result = await repo.findLinkWithFilesByTokenAndUserId(link!.id, token, userId, 0, 10);
     expect(result).not.toBeNull();
     expect(result?.files).toBeDefined();
     expect(Array.isArray(result?.files)).toBe(true);

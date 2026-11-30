@@ -5,7 +5,8 @@ import { createDBClient } from "@/config/db";
 describe("DeletedFileRepositoryDrizzle", () => {
   const mockClient = createDBClient("drizzle") as any;
   let repo: DeletedFileRepositoryDrizzle;
-  const linkId = 295;
+  // ids are UUIDs in the schema
+  const linkId = "00000000-0000-0000-0000-000000000295";
 
   beforeAll(() => {
     repo = DeletedFileRepositoryDrizzle.getInstance(mockClient);
@@ -13,8 +14,8 @@ describe("DeletedFileRepositoryDrizzle", () => {
 
   it("should create multiple deleted file entries", async () => {
     const fakeFiles = [
-      { id: 11, url: "https://cdn.example.com/file1.png" },
-      { id: 12, url: "https://cdn.example.com/file2.png" },
+      { id: "00000000-0000-0000-0000-000000000011", url: "https://cdn.example.com/file1.png" },
+      { id: "00000000-0000-0000-0000-000000000012", url: "https://cdn.example.com/file2.png" },
     ];
 
     const result = await repo.createMany(fakeFiles, linkId);

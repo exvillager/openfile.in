@@ -1,4 +1,6 @@
-import app from "../app";
+import { createApp } from "../app";
+
+const app = createApp();
 
 const port = process.env.PORT;
 
@@ -8,6 +10,7 @@ if (!port) {
 
 Bun.serve({
   port,
-  fetch: app.fetch,
+  // same cast as serve.ts: DieselFetchHandler does not match Bun.serve's fetch type
+  fetch: app.fetch as any,
 });
 console.log(`is server started ? -> ${port}`);
