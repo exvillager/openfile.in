@@ -7,9 +7,17 @@ type FileVaultEvents = {
 };
 
 declare class FileVaultModule extends NativeModule<FileVaultEvents> {
-  /** file:// URI of the already-decrypted file, or null if not in the vault. */
+  /** Whether the vault holds this file (no decryption). */
+  has(fileId: string): Promise<boolean>;
+  /**
+   * file:// URI of a temporary plaintext copy of a vault file (decrypted locally from the
+   * encrypted entry if needed), or null if the file is not in the vault.
+   */
   getCachedUri(fileId: string): Promise<string | null>;
-  /** Streams download + decrypt natively into the private vault; returns its file:// URI. */
+  /**
+   * Streams download + decrypt natively; stores the file encrypted in the private vault and
+   * returns the file:// URI of a temporary plaintext copy.
+   */
   downloadAndDecrypt(
     fileId: string,
     fileName: string,
@@ -19,7 +27,9 @@ declare class FileVaultModule extends NativeModule<FileVaultEvents> {
   ): Promise<string>;
   remove(fileId: string): Promise<boolean>;
   clear(): Promise<boolean>;
-  /** Total bytes stored. */
+  /** Deletes the temporary plaintext copies; encrypted vault entries stay. */
+  clearViews(): Promise<boolean>;
+  /** Total bytes stored (encrypted entries). */
   getSize(): Promise<number>;
   /** Evicts least-recently-used files until under maxBytes; returns the remaining size. */
   prune(maxBytes: number): Promise<number>;
