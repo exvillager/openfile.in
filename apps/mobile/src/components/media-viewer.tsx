@@ -14,7 +14,7 @@ import {
 import { AntDesign, Ionicons } from "@expo/vector-icons";
 import { useVideoPlayer, VideoView } from "expo-video";
 import type { FileItem } from "@/src/api/links-api";
-import { getDecryptedUri } from "@/src/utils/crypto";
+import { clearDecryptedViews, getDecryptedUri } from "@/src/utils/crypto";
 import { getFileKind } from "@/src/utils/file-utils";
 import { formatProgress, useDecryptProgress } from "@/src/utils/use-decrypt-progress";
 
@@ -54,6 +54,14 @@ export default function MediaViewer({
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   // Videos start muted; the choice carries over while stepping through files in this session.
   const [muted, setMuted] = useState(true);
+
+  // Saved files are encrypted at rest; drop the plaintext copies once the viewer closes.
+  useEffect(
+    () => () => {
+      clearDecryptedViews().catch(() => {});
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!file) return;
