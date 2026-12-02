@@ -13,7 +13,7 @@ export const COLORS = {
   secondary: "#0E0E10",
 };
 
-export const API_URL = "https://api.openfile.exvillager.xyz";
-export const UPLOAD_URL = "https://openfile.exvillager.xyz/upload";
+export const API_URL = "https://api.openfile.pradeepam.xyz";
+export const UPLOAD_URL = "https://openfile.pradeepam.xyz/upload";
 
 export const LIMIT = 20;
