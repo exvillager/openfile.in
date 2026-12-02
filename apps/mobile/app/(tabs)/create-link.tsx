@@ -7,7 +7,7 @@ import ScreenView from "@/src/components/safe-area-view-component";
 import CreateLinkUnits, { type Unit } from "@/src/components/create-link-units";
 import { useCreateLink } from "@/src/api/links-api";
 import { generateKeyAndIV } from "@/src/utils/crypto";
-import { setItem } from "@/src/utils/storage";
+import { saveLinkKey } from "@/src/utils/link-keys";
 import { useAuth } from "@/src/zustand/user-store";
 import { UPLOAD_URL, COLORS } from "@/src/constant";
 
@@ -56,7 +56,7 @@ export default function CreateLinkScreen() {
         onSuccess: async (data) => {
           const fullLink = `${UPLOAD_URL}?token=${data.token}#key=${key}&iv=${iv}`;
           setGeneratedLink(fullLink);
-          await setItem(`key:${data.token}`, { key, iv });
+          await saveLinkKey(data.token, { key, iv });
           if (downloadKey) {
             await Share.share({
               message: JSON.stringify({ link: fullLink, key, iv }, null, 2),

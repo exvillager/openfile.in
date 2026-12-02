@@ -1,6 +1,7 @@
 package expo.modules.filevault
 
 import android.net.Uri
+import android.os.Build
 import android.util.Base64
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.functions.Coroutine
@@ -74,6 +75,41 @@ class FileVaultModule : Module() {
       }
     }
 
+    // content:// URI that decrypts on demand as the player reads/seeks (no plaintext on disk).
+    // Null if the file is not in the vault or the device is older than Android 8.
+    AsyncFunction("getStreamUri") Coroutine { fileId: String ->
+      withContext(Dispatchers.IO) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return@withContext null
+        val id = safeId(fileId)
+        lockFor(id).withLock {
+          val (data, meta) = entryFiles(id) ?: return@withLock null
+          val m = readMeta(id, meta) ?: return@withLock null
+          touch(data)
+          val token = VaultStreams.register(id, VaultStreams.Entry(data, m))
+          Uri.Builder()
+            .scheme("content")
+            .authority("${context.packageName}.filevault")
+            .appendPath(token)
+            .appendPath(id)
+            .appendPath(safeName(m.name))
+            .build()
+            .toString()
+        }
+      }
+    }
+
+    // Small secrets (e.g. remembered link keys) sealed with the Keystore key, as base64.
+    AsyncFunction("seal") Coroutine { plain: String ->
+      withContext(Dispatchers.IO) { Base64.encodeToString(VaultKeys.wrap(plain.toByteArray(), SEAL_AAD), Base64.NO_WRAP) }
+    }
+
+    // Null if the blob isn't a sealed value from this install (e.g. legacy plaintext).
+    AsyncFunction("unseal") Coroutine { sealed: String ->
+      withContext(Dispatchers.IO) {
+        runCatching { String(VaultKeys.unwrap(Base64.decode(sealed, Base64.NO_WRAP), SEAL_AAD)) }.getOrNull()
+      }
+    }
+
     AsyncFunction("downloadAndDecrypt") Coroutine { fileId: String, fileName: String, url: String, key: String, iv: String ->
       withContext(Dispatchers.IO) {
         val id = safeId(fileId)
@@ -88,18 +124,25 @@ class FileVaultModule : Module() {
     AsyncFunction("remove") Coroutine { fileId: String ->
       withContext(Dispatchers.IO) {
         val id = safeId(fileId)
+        VaultStreams.remove(id)
         File(viewDir, id).deleteRecursively()
         File(vaultDir, id).deleteRecursively()
       }
     }
 
     AsyncFunction("clear") Coroutine { ->
-      withContext(Dispatchers.IO) { viewDir.deleteRecursively() && vaultDir.deleteRecursively() }
+      withContext(Dispatchers.IO) {
+        VaultStreams.clear()
+        viewDir.deleteRecursively() && vaultDir.deleteRecursively()
+      }
     }
 
-    // Deletes all plaintext view copies; the encrypted entries stay.
+    // Deletes all plaintext view copies and revokes stream URIs; the encrypted entries stay.
     AsyncFunction("clearViews") Coroutine { ->
-      withContext(Dispatchers.IO) { viewDir.deleteRecursively() }
+      withContext(Dispatchers.IO) {
+        VaultStreams.clear()
+        viewDir.deleteRecursively()
+      }
     }
 
     AsyncFunction("getSize") Coroutine { ->
@@ -116,6 +159,7 @@ class FileVaultModule : Module() {
           if (total <= maxBytes.toLong()) break
           total -= f.length()
           val dir = f.parentFile ?: continue
+          VaultStreams.remove(dir.name)
           File(viewDir, dir.name).deleteRecursively()
           dir.deleteRecursively()
         }
@@ -126,6 +170,15 @@ class FileVaultModule : Module() {
 
   private fun lockFor(id: String) = locks.getOrPut(id) { Mutex() }
 
+  /** Unwraps an entry's meta; an unreadable entry (Keystore key gone, tampered) is dropped. */
+  private fun readMeta(id: String, meta: File): Meta? =
+    try {
+      Meta.parse(VaultKeys.unwrap(meta.readBytes(), id))
+    } catch (e: Exception) {
+      File(vaultDir, id).deleteRecursively()
+      null
+    }
+
   /** Plaintext copy of a vault entry for viewing: reused if present, else decrypted from disk. */
   private fun openView(id: String): File? {
     val (data, meta) = entryFiles(id) ?: return null
@@ -133,13 +186,7 @@ class FileVaultModule : Module() {
       touch(data)
       return it
     }
-    val m = try {
-      Meta.parse(VaultKeys.unwrap(meta.readBytes(), id))
-    } catch (e: Exception) {
-      // Keystore key gone or meta tampered with: the entry is unreadable, drop it.
-      File(vaultDir, id).deleteRecursively()
-      return null
-    }
+    val m = readMeta(id, meta) ?: return null
     val dir = File(viewDir, id).apply { mkdirs() }
     val part = File(dir, "${System.nanoTime()}$PART")
     try {
@@ -295,6 +342,7 @@ class FileVaultModule : Module() {
     const val DATA = "data.enc"
     const val META = "meta"
     const val PART = ".part"
+    const val SEAL_AAD = "openfile:sealed-secret"
     val ID_RE = Regex("^[A-Za-z0-9_-]{1,128}$")
     val NAME_RE = Regex("[^A-Za-z0-9._-]")
   }
