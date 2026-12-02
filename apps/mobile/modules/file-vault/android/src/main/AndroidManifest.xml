@@ -1,3 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.INTERNET" />
+
+  <application>
+    <!-- Streams vault files to the in-app video player. Not exported: no other app can open it. -->
+    <provider
+      android:name="expo.modules.filevault.VaultStreamProvider"
+      android:authorities="${applicationId}.filevault"
+      android:exported="false"
+      android:grantUriPermissions="false" />
+  </application>
 </manifest>

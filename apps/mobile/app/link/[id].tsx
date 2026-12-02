@@ -10,7 +10,7 @@ import FileFilterChips, { type FileFilter } from "@/src/components/file-filter-c
 import MediaViewer from "@/src/components/media-viewer";
 import { getFileKind } from "@/src/utils/file-utils";
 import { useHiddenFiles } from "@/src/utils/hidden-files";
-import { getItem, setItem } from "@/src/utils/storage";
+import { loadLinkKey, saveLinkKey } from "@/src/utils/link-keys";
 import { COLORS, LIMIT } from "@/src/constant";
 import ScreenView from "@/src/components/safe-area-view-component";
 
@@ -65,7 +65,7 @@ export default function LinkDetailScreen() {
 
   useEffect(() => {
     if (!token) return;
-    getItem(`key:${token}`).then((saved) => {
+    loadLinkKey(token).then((saved) => {
       if (saved?.key && saved?.iv) {
         setKey(saved.key);
         setIv(saved.iv);
@@ -80,7 +80,7 @@ export default function LinkDetailScreen() {
         setKey(parsed.key);
         setIv(parsed.iv);
         // Remember it for this link so it doesn't have to be pasted again.
-        if (token) setItem(`key:${token}`, { key: parsed.key, iv: parsed.iv }).catch(() => {});
+        if (token) saveLinkKey(token, { key: parsed.key, iv: parsed.iv }).catch(() => {});
         setShowKeyInput(false);
         setKeyInputValue("");
       } else {

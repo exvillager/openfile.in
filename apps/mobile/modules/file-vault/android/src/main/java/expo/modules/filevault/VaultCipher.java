@@ -1,8 +1,11 @@
 package expo.modules.filevault;
 
+import java.io.Closeable;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.RandomAccessFile;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 
@@ -127,6 +130,133 @@ public final class VaultCipher {
     System.arraycopy(win, 0, actual, 0, TAG_LEN);
     if (!MessageDigest.isEqual(expected, actual)) {
       throw new AEADBadTagException("GCM tag mismatch (wrong key/IV or corrupted file)");
+    }
+  }
+
+  /**
+   * Random-access decryption of a stored ciphertext file, for streaming playback: any plaintext
+   * byte range can be produced without decrypting what precedes it.
+   *
+   * <p>GCM payload block b is XORed with E(K, inc32^(b+1)(J0)), so a range only needs its own
+   * counters. CBC block b is D(K, C[b]) XOR C[b-1] (the IV for b = 0). The GCM tag is NOT checked
+   * here: the file was fully verified when it entered the vault, and checking it per range would
+   * mean hashing the whole file on every seek.
+   */
+  public static final class RangeDecryptor implements Closeable {
+    private static final int CHUNK = 64 * 1024;
+
+    private final RandomAccessFile file;
+    private final Mode mode;
+    private final byte[] iv;
+    private final Cipher ecb;
+    private final byte[] j0;
+    private final long plainLength;
+    private final byte[] ct = new byte[CHUNK + 32];
+    private final byte[] work = new byte[CHUNK + 32];
+
+    public RangeDecryptor(File src, byte[] key, byte[] iv, Mode mode) throws IOException, GeneralSecurityException {
+      RandomAccessFile f = new RandomAccessFile(src, "r");
+      try {
+        this.file = f;
+        this.mode = mode;
+        this.iv = iv.clone();
+        long size = f.length();
+        ecb = Cipher.getInstance("AES/ECB/NoPadding");
+        if (mode == Mode.GCM) {
+          ecb.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"));
+          if (iv.length == 12) {
+            j0 = new byte[16];
+            System.arraycopy(iv, 0, j0, 0, 12);
+            j0[15] = 1;
+          } else {
+            Ghash g = new Ghash(ecb.doFinal(new byte[16]));
+            g.update(iv, 0, iv.length);
+            j0 = g.finish(iv.length);
+          }
+          if (size < TAG_LEN) throw new GeneralSecurityException("Ciphertext shorter than GCM tag");
+          plainLength = size - TAG_LEN;
+        } else {
+          if (iv.length != 16) throw new GeneralSecurityException("AES-CBC needs a 16-byte IV");
+          if (size == 0 || size % 16 != 0) throw new GeneralSecurityException("Bad CBC ciphertext length");
+          ecb.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"));
+          j0 = null;
+          // Plaintext length = size - PKCS7 pad, read from the last block.
+          byte[] last = new byte[16];
+          decryptCbcBlocks(size / 16 - 1, 1, last);
+          int pad = last[15] & 0xff;
+          if (pad < 1 || pad > 16) throw new GeneralSecurityException("Bad CBC padding");
+          plainLength = size - pad;
+        }
+      } catch (IOException | GeneralSecurityException | RuntimeException e) {
+        f.close();
+        throw e;
+      }
+    }
+
+    public long length() {
+      return plainLength;
+    }
+
+    /** Fills out[off, off+len) with plaintext from position pos; returns bytes written (0 at EOF). */
+    public synchronized int read(long pos, byte[] out, int off, int len) throws IOException, GeneralSecurityException {
+      if (pos < 0) throw new IOException("Negative position");
+      if (pos >= plainLength || len <= 0) return 0;
+      len = (int) Math.min(len, plainLength - pos);
+      int done = 0;
+      while (done < len) {
+        long p = pos + done;
+        long block = p / 16;
+        int skip = (int) (p % 16);
+        int take = Math.min(len - done, CHUNK - skip);
+        int blocks = (skip + take + 15) / 16;
+        if (mode == Mode.GCM) decryptGcmBlocks(block, blocks, work);
+        else decryptCbcBlocks(block, blocks, work);
+        System.arraycopy(work, skip, out, off + done, take);
+        done += take;
+      }
+      return done;
+    }
+
+    /** Decrypts `blocks` GCM payload blocks starting at block index `first` into dst. */
+    private void decryptGcmBlocks(long first, int blocks, byte[] dst) throws IOException, GeneralSecurityException {
+      long start = first * 16;
+      int n = (int) Math.min((long) blocks * 16, plainLength - start);
+      file.seek(start);
+      file.readFully(ct, 0, n);
+      int base = ((j0[12] & 0xff) << 24) | ((j0[13] & 0xff) << 16) | ((j0[14] & 0xff) << 8) | (j0[15] & 0xff);
+      for (int i = 0; i < blocks; i++) {
+        int c = base + (int) (first + i + 1); // inc32: only the low 32 bits count, wrapping
+        int o = i * 16;
+        System.arraycopy(j0, 0, dst, o, 12);
+        dst[o + 12] = (byte) (c >>> 24);
+        dst[o + 13] = (byte) (c >>> 16);
+        dst[o + 14] = (byte) (c >>> 8);
+        dst[o + 15] = (byte) c;
+      }
+      byte[] ks = ecb.update(dst, 0, blocks * 16);
+      for (int i = 0; i < n; i++) dst[i] = (byte) (ks[i] ^ ct[i]);
+    }
+
+    /** Decrypts `blocks` CBC blocks starting at block index `first` into dst. */
+    private void decryptCbcBlocks(long first, int blocks, byte[] dst) throws IOException, GeneralSecurityException {
+      long total = file.length() / 16;
+      blocks = (int) Math.min(blocks, total - first);
+      // ct = previous block (or IV) followed by the blocks to decrypt.
+      if (first == 0) {
+        System.arraycopy(iv, 0, ct, 0, 16);
+        file.seek(0);
+        file.readFully(ct, 16, blocks * 16);
+      } else {
+        file.seek((first - 1) * 16);
+        file.readFully(ct, 0, (blocks + 1) * 16);
+      }
+      byte[] plain = ecb.update(ct, 16, blocks * 16);
+      for (int i = 0; i < blocks * 16; i++) dst[i] = (byte) (plain[i] ^ ct[i]);
+    }
+
+    @Override
+    public void close() throws IOException {
+      file.close();
     }
   }
 

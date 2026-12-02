@@ -8,7 +8,7 @@ import { formatDistanceToNow, isBefore } from "date-fns";
 
 import type { Link } from "@/src/api/links-api";
 import { COLORS, UPLOAD_URL } from "@/src/constant";
-import { getItem } from "@/src/utils/storage";
+import { loadLinkKey } from "@/src/utils/link-keys";
 import DeleteLinkModal from "./delete-link-modal";
 
 interface Props {
@@ -35,7 +35,7 @@ export default function LinkCard({ link }: Props) {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   useEffect(() => {
-    getItem(`key:${link.token}`).then(setSecret);
+    loadLinkKey(link.token).then(setSecret);
   }, [link.token]);
 
   const fullLink = secret

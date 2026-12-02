@@ -25,6 +25,15 @@ declare class FileVaultModule extends NativeModule<FileVaultEvents> {
     key: string,
     iv: string,
   ): Promise<string>;
+  /**
+   * content:// URI that decrypts on demand as the player reads/seeks: playback starts at once
+   * and no plaintext is written to disk. Null if not in the vault or on Android < 8.
+   */
+  getStreamUri(fileId: string): Promise<string | null>;
+  /** Seals a small secret with the device Keystore key; returns base64. */
+  seal(plain: string): Promise<string>;
+  /** Opens a value from seal(); null if it isn't one (or the Keystore key is gone). */
+  unseal(sealed: string): Promise<string | null>;
   remove(fileId: string): Promise<boolean>;
   clear(): Promise<boolean>;
   /** Deletes the temporary plaintext copies; encrypted vault entries stay. */

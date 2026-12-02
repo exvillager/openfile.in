@@ -66,7 +66,9 @@ export default function MediaViewer({
   useEffect(() => {
     if (!file) return;
     let cancelled = false;
-    getDecryptedUri(file.url, file.id, token, file.name, encryptionKey, iv)
+    getDecryptedUri(file.url, file.id, token, file.name, encryptionKey, iv, {
+      stream: getFileKind(file.name) === "video",
+    })
       .then((uri) => !cancelled && setLoaded({ fileId: file.id, uri }))
       .catch(
         (e) =>

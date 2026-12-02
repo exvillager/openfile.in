@@ -33,6 +33,8 @@ const getSignedUrl = async (fileUrl: string, fileId: string, token: string): Pro
 /**
  * Returns a file:// URI of a temporary decrypted copy. Downloaded once (natively, streamed)
  * into the app-private vault, where it is kept encrypted; later opens only decrypt locally.
+ * With `stream` (videos), a saved file is instead returned as a content:// URI that decrypts
+ * on demand while playing, so even large videos start at once.
  * Call clearDecryptedViews() when done viewing.
  */
 export const getDecryptedUri = async (
@@ -42,7 +44,12 @@ export const getDecryptedUri = async (
   fileName: string,
   keyStr: string,
   ivStr: string,
+  opts?: { stream?: boolean },
 ): Promise<string> => {
+  if (opts?.stream) {
+    const streamUri = await FileVault.getStreamUri(fileId);
+    if (streamUri) return streamUri;
+  }
   const cached = await FileVault.getCachedUri(fileId);
   if (cached) return cached;
 
