@@ -14,6 +14,10 @@ concurrency:
   group: deploy-web
   cancel-in-progress: true
 
+# Only needs to read the repo; keeps GITHUB_TOKEN least-privilege.
+permissions:
+  contents: read
+
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest

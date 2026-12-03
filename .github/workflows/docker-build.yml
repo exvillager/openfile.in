@@ -14,6 +14,10 @@ on:
       - "package.json"
       - "bun.lock"
 
+# Only needs to read the repo; keeps GITHUB_TOKEN least-privilege.
+permissions:
+  contents: read
+
 jobs:
   docker-build:
     name: Build Docker image
