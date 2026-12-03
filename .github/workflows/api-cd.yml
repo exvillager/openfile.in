@@ -7,6 +7,9 @@ concurrency:
   group: deploy-backend
   cancel-in-progress: false
 
+# SSH-only deploy; GITHUB_TOKEN isn't used.
+permissions: {}
+
 jobs:
   deploy:
     runs-on: ubuntu-latest

@@ -11,6 +11,10 @@ on:
       - "apps/mobile/**"
   workflow_dispatch:
 
+# Only needs to read the repo; keeps GITHUB_TOKEN least-privilege.
+permissions:
+  contents: read
+
 jobs:
   checks:
     name: Checks
