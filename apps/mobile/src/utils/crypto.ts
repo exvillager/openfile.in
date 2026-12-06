@@ -4,6 +4,22 @@ import FileVault from "@/modules/file-vault";
 import { API_URL } from "../constant";
 import { checkUnauthorized } from "../api/auth-guard";
 
+type VaultListener = (fileId: string) => void;
+const vaultListeners = new Set<VaultListener>();
+
+/**
+ * Subscribe to "a file was saved to / removed from the vault". fileId is "*" when everything
+ * was cleared. Returns the unsubscribe function.
+ */
+export const onVaultChange = (listener: VaultListener): (() => void) => {
+  vaultListeners.add(listener);
+  return () => {
+    vaultListeners.delete(listener);
+  };
+};
+
+export const emitVaultChange = (fileId: string) => vaultListeners.forEach((l) => l(fileId));
+
 /** Decrypted files kept on device; least-recently-used ones are evicted past this. */
 const VAULT_MAX_BYTES = 1024 * 1024 * 1024;
 
@@ -55,6 +71,7 @@ export const getDecryptedUri = async (
 
   const signedUrl = await getSignedUrl(fileUrl, fileId, token);
   const uri = await FileVault.downloadAndDecrypt(fileId, fileName, signedUrl, keyStr, ivStr);
+  emitVaultChange(fileId);
   FileVault.prune(VAULT_MAX_BYTES).catch(() => {});
   return uri;
 };
@@ -73,7 +90,11 @@ export const decryptAndSave = async (
   await Sharing.shareAsync(uri, { dialogTitle: `Save ${fileName}` });
 };
 
-export const removeDecrypted = (fileId: string): Promise<boolean> => FileVault.remove(fileId);
+export const removeDecrypted = async (fileId: string): Promise<boolean> => {
+  const removed = await FileVault.remove(fileId);
+  emitVaultChange(fileId);
+  return removed;
+};
 
 /** Whether a saved copy of this file is stored on the device. */
 export const isDecryptedSaved = (fileId: string): Promise<boolean> => FileVault.has(fileId);

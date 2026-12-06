@@ -120,6 +120,7 @@ export const deletedFiles = sqliteTable("DeletedFile", {
   status: text("status", { enum: ["PENDING", "DELETED", "FAILED"] })
     .default("PENDING")
     .notNull(),
+  attempts: integer("attempts").default(0).notNull(),
   deletedAt: integer("deletedAt", { mode: "timestamp" }),
   createdAt: integer("createdAt", { mode: "timestamp" })
     .$defaultFn(() => new Date())

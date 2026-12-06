@@ -7,6 +7,7 @@ import { deleteFiles } from "../queue/bullmq/workers/delete-files.worker";
 import { ICache } from "../interface/cache.interface";
 import { IFileRepo } from "../interface/file.interface";
 import { redis } from "../config/redis";
+import { MAX_DELETE_ATTEMPTS } from "../../constant";
 
 export default class CleanupService {
   private static instance: CleanupService;
@@ -183,12 +184,22 @@ export default class CleanupService {
    */
   public requeuePendingAndFailedFiles = async () => {
     await this.requeueFilesByStatus("PENDING");
-    await this.requeueFilesByStatus("FAILED");
+    await this.requeueFilesByStatus("FAILED", MAX_DELETE_ATTEMPTS);
+    try {
+      const capped = await this.deletedFileRepo.countRetryCapped(MAX_DELETE_ATTEMPTS);
+      if (capped > 0) {
+        console.warn(
+          `[Recovery] ${capped} deleted files failed ${MAX_DELETE_ATTEMPTS}+ times and are no longer retried (status FAILED).`,
+        );
+      }
+    } catch (error) {
+      console.error("[Recovery] Error counting retry-capped files:", error);
+    }
   };
 
-  private requeueFilesByStatus = async (status: "PENDING" | "FAILED") => {
+  private requeueFilesByStatus = async (status: "PENDING" | "FAILED", maxAttempts?: number) => {
     try {
-      let total = await this.deletedFileRepo.findExpiredLinkCount(status);
+      let total = await this.deletedFileRepo.findExpiredLinkCount(status, maxAttempts);
       if (total === 0) return;
 
       console.log(`[Recovery] Found ${total} ${status} deleted files.`);
@@ -197,7 +208,12 @@ export default class CleanupService {
 
       while (total > 0) {
         const limit = Math.min(BATCH_SIZE, total);
-        const files = await this.deletedFileRepo.findExpiredFiles(status, limit, offset);
+        const files = await this.deletedFileRepo.findExpiredFiles(
+          status,
+          limit,
+          offset,
+          maxAttempts,
+        );
 
         if (files.length === 0) break;
 

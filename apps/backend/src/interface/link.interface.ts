@@ -7,6 +7,14 @@ import { UserWithPlan } from "./user.interface";
 export type Link = typeof links.$inferSelect;
 type FileRow = typeof files.$inferSelect;
 
+export const FILE_SORTS = ["newest", "oldest", "name", "size"] as const;
+export type FileSort = (typeof FILE_SORTS)[number];
+/** File-list ordering and name filter; both optional (default: newest first, no filter). */
+export interface FileListOptions {
+  sort?: FileSort;
+  q?: string;
+}
+
 export interface ILinkRepo {
   findLinkByIdAndUser(
     linkId: string,
@@ -99,6 +107,7 @@ export interface ILinkRepo {
     userId: string,
     skip: number,
     limit: number,
+    opts?: FileListOptions,
   ): Promise<{
     id: string;
     files: {

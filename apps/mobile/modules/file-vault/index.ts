@@ -30,6 +30,11 @@ declare class FileVaultModule extends NativeModule<FileVaultEvents> {
    * and no plaintext is written to disk. Null if not in the vault or on Android < 8.
    */
   getStreamUri(fileId: string): Promise<string | null>;
+  /**
+   * data: URI of a small square JPEG thumbnail of a saved file, or null if it isn't saved, the
+   * format isn't supported, or Android < 8. Never downloads anything.
+   */
+  getThumbnail(fileId: string, kind: "image" | "video"): Promise<string | null>;
   /** Seals a small secret with the device Keystore key; returns base64. */
   seal(plain: string): Promise<string>;
   /** Opens a value from seal(); null if it isn't one (or the Keystore key is gone). */

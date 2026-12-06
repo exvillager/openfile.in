@@ -122,18 +122,29 @@ export function useStorageUsedQuery() {
   });
 }
 
-interface GetUserFilesParams {
+/** Server-side file ordering; see the backend's FILE_SORTS. */
+export type FileSort = "newest" | "oldest" | "name" | "size";
+
+export interface FileListOptions {
+  sort?: FileSort;
+  /** Name contains (case-insensitive). */
+  q?: string;
+}
+
+interface GetUserFilesParams extends FileListOptions {
   link_id: string;
   token: string;
   page: number;
   limit: number;
 }
 
-const getUserFiles = async ({ link_id, token, page, limit }: GetUserFilesParams) => {
+const getUserFiles = async ({ link_id, token, page, limit, sort, q }: GetUserFilesParams) => {
   const params = new URLSearchParams({
     page: String(page),
     limit: String(limit),
   });
+  if (sort && sort !== "newest") params.set("sort", sort);
+  if (q) params.set("q", q);
   const res = await fetch(`${API_URL}/api/v1/file/${link_id}/${token}/files?${params}`, {
     method: "GET",
     credentials: "include",
@@ -149,10 +160,18 @@ const getUserFiles = async ({ link_id, token, page, limit }: GetUserFilesParams)
   return data as { data: FileItem[]; page: number };
 };
 
-export function useUserFilesQuery(link_id: string, token: string, limit: number) {
+export function useUserFilesQuery(
+  link_id: string,
+  token: string,
+  limit: number,
+  opts: FileListOptions = {},
+) {
+  const { sort = "newest", q = "" } = opts;
   return useInfiniteQuery({
-    queryKey: ["files", link_id, token],
-    queryFn: ({ pageParam }) => getUserFiles({ link_id, token, page: pageParam, limit }),
+    // ["files", link_id, token] stays the prefix so existing invalidations still match.
+    queryKey: ["files", link_id, token, sort, q],
+    queryFn: ({ pageParam }) => getUserFiles({ link_id, token, page: pageParam, limit, sort, q }),
+    placeholderData: (prev) => prev,
     initialPageParam: 1,
     enabled: !!link_id && !!token,
     getNextPageParam: (lastPage) =>
