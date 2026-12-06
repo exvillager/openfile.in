@@ -1,5 +1,5 @@
 import { ICache } from "../interface/cache.interface";
-import { ILinkRepo, Link } from "../interface/link.interface";
+import { FILE_SORTS, FileSort, ILinkRepo, Link } from "../interface/link.interface";
 import { IUserRepository } from "../interface/user.interface";
 import { HTTPException } from "diesel-core/http-exception";
 import { verifyToken, verifyRefreshToken } from "../utils/jwt";
@@ -335,12 +335,17 @@ export class DieselMiddlewares {
       const page = parseInt(c.query.page || "1");
       const skip = (page - 1) * limit;
 
+      const sortParam = c.query.sort;
+      const sort = FILE_SORTS.includes(sortParam as FileSort) ? (sortParam as FileSort) : undefined;
+      const q = typeof c.query.q === "string" ? c.query.q.trim().slice(0, 100) : "";
+
       const link = await this.linkRepository.findLinkWithFilesByTokenAndUserId(
         linkId,
         linkToken,
         decoded.id as string,
         skip,
         limit,
+        { sort, q: q || undefined },
       );
       if (!link) throw new HTTPException(404, { message: "No files found or unauthorized access" });
 

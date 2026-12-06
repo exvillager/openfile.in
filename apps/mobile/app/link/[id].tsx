@@ -3,7 +3,8 @@ import { View, Text, FlatList, TouchableOpacity, Alert, ActivityIndicator } from
 import { useLocalSearchParams, router } from "expo-router";
 import { AntDesign } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
-import { useUserFilesQuery, type FileItem } from "@/src/api/links-api";
+import { useUserFilesQuery, type FileItem, type FileSort } from "@/src/api/links-api";
+import FileSearchSort from "@/src/components/file-search-sort";
 import FileCard from "@/src/components/file-card";
 import FilesListHeader from "@/src/components/files-list-header";
 import FileFilterChips, { type FileFilter } from "@/src/components/file-filter-chips";
@@ -22,9 +23,17 @@ export default function LinkDetailScreen() {
   const [showKeyInput, setShowKeyInput] = useState(false);
   const [keyInputValue, setKeyInputValue] = useState("");
 
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [sort, setSort] = useState<FileSort>("newest");
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
   const queryClient = useQueryClient();
   const { data, isFetching, isFetchingNextPage, isError, error, fetchNextPage, hasNextPage } =
-    useUserFilesQuery(id, token, LIMIT);
+    useUserFilesQuery(id, token, LIMIT, { sort, q: debouncedSearch });
 
   const [filter, setFilter] = useState<FileFilter>("all");
   const [viewerFileId, setViewerFileId] = useState<string | null>(null);
@@ -137,7 +146,17 @@ export default function LinkDetailScreen() {
             onKeyInputChange={setKeyInputValue}
             onSetKeyIv={handleSetKeyIv}
             onCancelKeyInput={() => setShowKeyInput(false)}
-            filters={<FileFilterChips value={filter} counts={counts} onChange={setFilter} />}
+            filters={
+              <>
+                <FileSearchSort
+                  search={search}
+                  onSearchChange={setSearch}
+                  sort={sort}
+                  onSortChange={setSort}
+                />
+                <FileFilterChips value={filter} counts={counts} onChange={setFilter} />
+              </>
+            }
           />
         }
         renderItem={({ item }) => (
@@ -159,13 +178,15 @@ export default function LinkDetailScreen() {
                 <AntDesign name="folder-open" size={22} color={COLORS.iconDim} />
               </View>
               <Text className="text-zinc-400 font-medium">
-                {!files.length
-                  ? "No files uploaded yet"
-                  : filter === "hidden"
-                    ? "No hidden files"
-                    : "No files match this filter"}
+                {!files.length && debouncedSearch
+                  ? `No files match "${debouncedSearch}"`
+                  : !files.length
+                    ? "No files uploaded yet"
+                    : filter === "hidden"
+                      ? "No hidden files"
+                      : "No files match this filter"}
               </Text>
-              {!files.length && (
+              {!files.length && !debouncedSearch && (
                 <Text className="text-zinc-600 text-sm mt-1">
                   Share the link to receive encrypted files.
                 </Text>

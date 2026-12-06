@@ -1,6 +1,6 @@
-import { and, count, eq, ilike, lt, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, lt, or, sql, type SQL } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
-import { ILinkRepo } from "@/interface/link.interface";
+import { FileListOptions, ILinkRepo } from "@/interface/link.interface";
 import { files, links, users } from "@/db/schema";
 import { ONE_DAY } from "@/service/link.service";
 import { DrizzleClient } from "./user.drizzle";
@@ -174,6 +174,7 @@ export class LinkRepositoryDrizzle implements ILinkRepo {
     userId: string,
     skip: number,
     limit: number,
+    opts: FileListOptions = {},
   ) {
     const link = await this.client.query.links.findFirst({
       where: and(eq(links.id, linkId), eq(links.userId, userId), eq(links.token, token)),
@@ -185,8 +186,22 @@ export class LinkRepositoryDrizzle implements ILinkRepo {
       return null;
     }
 
+    const conditions: SQL[] = [eq(files.uploadLinkId, linkId), eq(files.status, "CONFIRMED")];
+    if (opts.q) {
+      // Escape LIKE wildcards so the search is a plain "name contains".
+      const term = opts.q.replace(/[\\%_]/g, "\\$&");
+      conditions.push(ilike(files.name, `%${term}%`));
+    }
+    // id breaks ties so pages don't overlap or skip rows.
+    const orderBy = {
+      newest: [desc(files.createdAt), desc(files.id)],
+      oldest: [asc(files.createdAt), asc(files.id)],
+      name: [asc(sql`lower(${files.name})`), asc(files.id)],
+      size: [desc(files.size), desc(files.id)],
+    }[opts.sort ?? "newest"];
+
     const fileList = await this.client.query.files.findMany({
-      where: and(eq(files.uploadLinkId, linkId), eq(files.status, "CONFIRMED")),
+      where: and(...conditions),
       columns: {
         id: true,
         name: true,
@@ -196,7 +211,7 @@ export class LinkRepositoryDrizzle implements ILinkRepo {
       },
       offset: skip,
       limit: limit,
-      orderBy: sql`${files.createdAt} DESC`,
+      orderBy,
     });
     return { ...link, files: fileList };
   }
