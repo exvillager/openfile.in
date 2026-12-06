@@ -1,14 +1,30 @@
 import { useState } from "react";
-import { View, Text, Alert, TouchableOpacity, ActivityIndicator, Pressable } from "react-native";
+import {
+  View,
+  Text,
+  Alert,
+  TouchableOpacity,
+  ActivityIndicator,
+  Pressable,
+  Image,
+} from "react-native";
 import * as Haptics from "expo-haptics";
 import { useQueryClient } from "@tanstack/react-query";
 import type { FileItem } from "@/src/api/links-api";
 import { decryptAndSave, isDecryptedSaved, removeDecrypted } from "@/src/utils/crypto";
-import { formatBytes, getFileExt, getExtStyle, isImage, isVideo } from "@/src/utils/file-utils";
+import {
+  formatBytes,
+  getFileExt,
+  getExtStyle,
+  getFileKind,
+  isImage,
+  isVideo,
+} from "@/src/utils/file-utils";
+import { useThumbnail } from "@/src/utils/use-thumbnail";
 import FileCardActions from "./file-card-actions";
 import FileCardMenu from "./file-card-menu";
 import { formatProgress, useDecryptProgress } from "@/src/utils/use-decrypt-progress";
-import { Entypo } from "@expo/vector-icons";
+import { Entypo, Ionicons } from "@expo/vector-icons";
 import { useDeleteFile } from "../api/api";
 import { COLORS } from "@/src/constant";
 
@@ -46,6 +62,8 @@ export default function FileCard({
   const ext = getFileExt(file.name);
   const hasKey = !!encryptionKey && !!iv;
   const canPreview = isImage(ext) || isVideo(ext);
+  const kind = getFileKind(file.name);
+  const thumb = useThumbnail(file.id, kind);
 
   function handleOpen() {
     if (!hasKey) {
@@ -124,9 +142,24 @@ export default function FileCard({
     >
       <View className="p-4" style={{ gap: 12 }}>
         <View className="flex-row items-center" style={{ gap: 12 }}>
-          <View className={`w-10 h-10 rounded-xl items-center justify-center ${getExtStyle(ext)}`}>
-            <Text className="text-white text-[9px] font-bold">{ext}</Text>
-          </View>
+          {thumb ? (
+            <TouchableOpacity onPress={handleOpen} activeOpacity={0.8}>
+              <Image source={{ uri: thumb }} className="w-12 h-12 rounded-xl bg-zinc-800" />
+              {kind === "video" && (
+                <View className="absolute inset-0 items-center justify-center">
+                  <View className="w-5 h-5 rounded-full bg-black/60 items-center justify-center">
+                    <Ionicons name="play" size={10} color="#fff" style={{ marginLeft: 1 }} />
+                  </View>
+                </View>
+              )}
+            </TouchableOpacity>
+          ) : (
+            <View
+              className={`w-10 h-10 rounded-xl items-center justify-center ${getExtStyle(ext)}`}
+            >
+              <Text className="text-white text-[9px] font-bold">{ext}</Text>
+            </View>
+          )}
           <View className="flex-1">
             <Text className="text-zinc-100 font-medium text-sm" numberOfLines={1}>
               {file.name}

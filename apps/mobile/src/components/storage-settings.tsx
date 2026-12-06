@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { Alert, Text, TouchableOpacity, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import FileVault from "@/modules/file-vault";
+import { emitVaultChange } from "@/src/utils/crypto";
 import { formatBytes } from "@/src/utils/file-utils";
 
 /** Profile section: space used by decrypted files saved on the phone, with a clear-all button. */
@@ -27,6 +28,7 @@ export default function StorageSettings() {
           style: "destructive",
           onPress: async () => {
             await FileVault.clear().catch(() => {});
+            emitVaultChange("*");
             setSize(0);
           },
         },

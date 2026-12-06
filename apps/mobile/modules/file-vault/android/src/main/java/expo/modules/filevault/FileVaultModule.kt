@@ -9,6 +9,8 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.BufferedOutputStream
@@ -36,6 +38,9 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class FileVaultModule : Module() {
   private val locks = ConcurrentHashMap<String, Mutex>()
+
+  // Thumbnail decodes are memory-heavy; a long list asks for many at once.
+  private val thumbSlots = Semaphore(2)
 
   private val context
     get() = appContext.reactContext ?: throw VaultException("No app context")
@@ -95,6 +100,19 @@ class FileVaultModule : Module() {
             .build()
             .toString()
         }
+      }
+    }
+
+    // data: URI of a small square JPEG thumbnail of a saved image/video, or null (not saved,
+    // unsupported format, Android < 8). Made once from the encrypted data, then kept sealed in
+    // the entry; never written to disk in plaintext. kind: "image" | "video".
+    AsyncFunction("getThumbnail") Coroutine { fileId: String, kind: String ->
+      withContext(Dispatchers.IO) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return@withContext null
+        val id = safeId(fileId)
+        thumbSlots.withPermit {
+          lockFor(id).withLock { thumbnail(id, kind) }
+        }?.let { "data:image/jpeg;base64," + Base64.encodeToString(it, Base64.NO_WRAP) }
       }
     }
 
@@ -169,6 +187,32 @@ class FileVaultModule : Module() {
   }
 
   private fun lockFor(id: String) = locks.getOrPut(id) { Mutex() }
+
+  @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
+  private fun thumbnail(id: String, kind: String): ByteArray? {
+    val (data, metaFile) = entryFiles(id) ?: return null
+    val dir = data.parentFile ?: return null
+    val sealed = File(dir, THUMB)
+    val none = File(dir, THUMB_NONE)
+    if (none.isFile) return null
+    if (sealed.isFile) {
+      runCatching { return VaultKeys.unwrap(sealed.readBytes(), "$id:thumb") }
+      sealed.delete() // unreadable: make it again
+    }
+    val meta = readMeta(id, metaFile) ?: return null
+    val jpeg = VaultThumbs.make(context, data, meta, kind)
+    if (jpeg == null) {
+      // Remember the failure so the list doesn't retry this file on every scroll.
+      runCatching { none.createNewFile() }
+      return null
+    }
+    runCatching {
+      val tmp = File(dir, "$THUMB$PART")
+      tmp.writeBytes(VaultKeys.wrap(jpeg, "$id:thumb"))
+      tmp.renameTo(sealed)
+    }
+    return jpeg
+  }
 
   /** Unwraps an entry's meta; an unreadable entry (Keystore key gone, tampered) is dropped. */
   private fun readMeta(id: String, meta: File): Meta? =
@@ -343,6 +387,8 @@ class FileVaultModule : Module() {
     const val META = "meta"
     const val PART = ".part"
     const val SEAL_AAD = "openfile:sealed-secret"
+    const val THUMB = "thumb"
+    const val THUMB_NONE = "thumb.none"
     val ID_RE = Regex("^[A-Za-z0-9_-]{1,128}$")
     val NAME_RE = Regex("[^A-Za-z0-9._-]")
   }

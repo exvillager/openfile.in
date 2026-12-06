@@ -2,6 +2,7 @@ package expo.modules.filevault
 
 import android.content.ContentProvider
 import android.content.ContentValues
+import android.content.Context
 import android.database.Cursor
 import android.net.Uri
 import android.os.Build
@@ -60,25 +61,15 @@ internal object VaultStreams {
  * [StorageManager.openProxyFileDescriptor] (API 26+). Plaintext never touches the disk and the
  * player can start and seek immediately, whatever the file size.
  */
-class VaultStreamProvider : ContentProvider() {
+/** Seekable read-only file descriptors whose reads decrypt on demand (API 26+). */
+internal object VaultFds {
+  // Proxy callbacks must run on a thread other than the one reading the fd.
   private val handler by lazy { Handler(HandlerThread("vault-stream").apply { start() }.looper) }
 
-  override fun onCreate() = true
-
-  override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
-    if (mode != "r") throw SecurityException("Read-only")
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) throw FileNotFoundException("Streaming needs Android 8+")
-    val seg = uri.pathSegments
-    if (seg.size < 2) throw FileNotFoundException("Bad vault URI")
-    val entry = VaultStreams.get(seg[0], seg[1]) ?: throw FileNotFoundException("Not available")
-    val dec = VaultCipher.RangeDecryptor(entry.data, entry.meta.key, entry.meta.iv, entry.meta.mode)
-    val sm = context!!.getSystemService(StorageManager::class.java)
+  fun open(context: Context, data: File, meta: Meta): ParcelFileDescriptor {
+    val dec = VaultCipher.RangeDecryptor(data, meta.key, meta.iv, meta.mode)
+    val sm = context.getSystemService(StorageManager::class.java)
     return sm.openProxyFileDescriptor(ParcelFileDescriptor.MODE_READ_ONLY, Callback(dec), handler)
-  }
-
-  override fun getType(uri: Uri): String? {
-    val ext = uri.lastPathSegment?.substringAfterLast('.', "")?.lowercase() ?: return null
-    return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
   }
 
   private class Callback(private val dec: VaultCipher.RangeDecryptor) : ProxyFileDescriptorCallback() {
@@ -94,6 +85,24 @@ class VaultStreamProvider : ContentProvider() {
     override fun onRelease() {
       runCatching { dec.close() }
     }
+  }
+}
+
+class VaultStreamProvider : ContentProvider() {
+  override fun onCreate() = true
+
+  override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+    if (mode != "r") throw SecurityException("Read-only")
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) throw FileNotFoundException("Streaming needs Android 8+")
+    val seg = uri.pathSegments
+    if (seg.size < 2) throw FileNotFoundException("Bad vault URI")
+    val entry = VaultStreams.get(seg[0], seg[1]) ?: throw FileNotFoundException("Not available")
+    return VaultFds.open(context!!, entry.data, entry.meta)
+  }
+
+  override fun getType(uri: Uri): String? {
+    val ext = uri.lastPathSegment?.substringAfterLast('.', "")?.lowercase() ?: return null
+    return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
   }
 
   override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor? = null
