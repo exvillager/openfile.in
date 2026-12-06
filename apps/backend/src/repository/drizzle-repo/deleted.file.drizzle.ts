@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, gte, lt, type SQL } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { deletedFiles } from "@/db";
 import { IDeleteFileRepo } from "@/interface/delete-file.interface";
@@ -38,13 +38,21 @@ export class DeletedFileRepositoryDrizzle implements IDeleteFileRepo {
     return result;
   }
 
+  private statusWhere(type: "PENDING" | "DELETED" | "FAILED", maxAttempts?: number): SQL {
+    const byStatus = eq(deletedFiles.status, type);
+    return maxAttempts === undefined
+      ? byStatus
+      : (and(byStatus, lt(deletedFiles.attempts, maxAttempts)) as SQL);
+  }
+
   async findExpiredFiles(
     type: "PENDING" | "DELETED" | "FAILED",
     limit: number,
     offset: number,
+    maxAttempts?: number,
   ): Promise<{ linkId: string; fileUrl: string; fileId: string }[]> {
     const result = await this.client.query.deletedFiles.findMany({
-      where: eq(deletedFiles.status, type),
+      where: this.statusWhere(type, maxAttempts),
       limit: limit,
       offset: offset,
       columns: {
@@ -57,9 +65,17 @@ export class DeletedFileRepositoryDrizzle implements IDeleteFileRepo {
     return result;
   }
 
-  async findExpiredLinkCount(type: "PENDING" | "DELETED" | "FAILED"): Promise<number> {
-    const number = await this.client.$count(deletedFiles, eq(deletedFiles.status, type));
+  async findExpiredLinkCount(
+    type: "PENDING" | "DELETED" | "FAILED",
+    maxAttempts?: number,
+  ): Promise<number> {
+    return this.client.$count(deletedFiles, this.statusWhere(type, maxAttempts));
+  }
 
-    return number;
+  async countRetryCapped(maxAttempts: number): Promise<number> {
+    return this.client.$count(
+      deletedFiles,
+      and(eq(deletedFiles.status, "FAILED"), gte(deletedFiles.attempts, maxAttempts)),
+    );
   }
 }

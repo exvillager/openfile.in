@@ -146,6 +146,8 @@ export const deletedFiles = pgTable("DeletedFile", {
   linkId: uuid("linkId").notNull(),
   fileUrl: text("fileUrl").notNull(),
   status: deletedStatus("status").default("PENDING").notNull(),
+  // Failed delete attempts; the recovery sweep stops retrying at MAX_DELETE_ATTEMPTS.
+  attempts: integer("attempts").default(0).notNull(),
   deletedAt: timestamp("deletedAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().notNull(),

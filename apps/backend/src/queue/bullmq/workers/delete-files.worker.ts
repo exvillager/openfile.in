@@ -4,7 +4,7 @@ import { storageService } from "@/container";
 import { createDBClient } from "../../../config/db";
 import { DrizzleClient } from "../../../repository/drizzle-repo/user.drizzle";
 import { deletedFiles } from "../../../db";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 interface FileItem {
   id: string;
@@ -81,6 +81,8 @@ export async function deleteFiles(files: FileItem[], linkId: string) {
             .set({
               status: "FAILED",
               deletedAt: new Date(),
+              attempts: sql`${deletedFiles.attempts} + 1`,
+              updatedAt: new Date(),
             })
             .where(and(eq(deletedFiles.fileId, file.id), eq(deletedFiles.linkId, linkId))),
           // db.deletedFile.updateMany({

@@ -17,6 +17,10 @@ export const UPLOAD_URL_TTL = 3600;
 
 // How long an authenticated user record is cached in Redis (seconds). Kept short
 // so stale plan/linkCount data self-heals quickly even if an eviction is missed.
+// Failed S3 deletes are retried by the recovery sweep until this many attempts, then left
+// FAILED for manual inspection (permanent errors: access denied, missing bucket, ...).
+export const MAX_DELETE_ATTEMPTS = 10;
+
 export const USER_CACHE_TTL = parseInt(process.env.USER_CACHE_TTL ?? "") || 60;
 
 // Hard upper bound on a single upload's size, in bytes. The presigned URL pins
