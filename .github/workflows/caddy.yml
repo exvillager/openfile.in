@@ -1,0 +1,61 @@
+name: Caddy config
+
+# deploy/*.caddy is imported by the VPS's main Caddyfile. PRs validate it; merges
+# pull it onto the VPS and reload Caddy. A reload with an invalid config is refused
+# by Caddy and the running config keeps serving.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "deploy/*.caddy"
+      - ".github/workflows/caddy.yml"
+  push:
+    branches: [main]
+    paths:
+      - "deploy/*.caddy"
+      - ".github/workflows/caddy.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: caddy-config
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate Caddy config
+        run: |
+          for f in deploy/*.caddy; do
+            echo "Validating $f"
+            docker run --rm -v "$PWD/deploy:/deploy:ro" caddy:2 \
+              caddy validate --adapter caddyfile --config "/deploy/$(basename "$f")"
+          done
+
+  reload:
+    needs: validate
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pull config and reload Caddy on VPS
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          password: ${{ secrets.VPS_PASSWORD }}
+          script: |
+            set -e
+            cd /srv/apps/openfile.in
+            git fetch origin
+            git reset --hard origin/main
+
+            # Validates the whole live config (main Caddyfile + every import), then
+            # hot-reloads through Caddy's local admin API: no restart, no sudo.
+            caddy validate --config /etc/caddy/Caddyfile
+            caddy reload --config /etc/caddy/Caddyfile
+            echo "[Caddy] reloaded"

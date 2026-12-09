@@ -1,0 +1,20 @@
+# openfile's Caddy sites. Imported by the VPS's main Caddyfile (exvillager/vps-config):
+#   import /srv/apps/openfile.in/deploy/*.caddy
+# Only site blocks here: global options live in the main Caddyfile.
+# Changes are validated on PRs and reloaded on merge by .github/workflows/caddy.yml.
+
+api.openfile.pradeepam.xyz {
+	# Prometheus scrapes the backend directly; never expose /metrics publicly.
+	# The path matcher is case-insensitive and runs on the cleaned path.
+	@metrics path /metrics /metrics/*
+	respond @metrics 404
+
+	reverse_proxy localhost:8000
+}
+
+openfile.pradeepam.xyz {
+	root * /srv/apps/openfile.in/apps/frontend/build/client
+	encode gzip zstd
+	try_files {path} /index.html
+	file_server
+}
