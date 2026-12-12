@@ -67,6 +67,7 @@ export const files = sqliteTable(
     status: text("status", { enum: ["PENDING", "CONFIRMED"] })
       .default("PENDING")
       .notNull(),
+    filter: text("filter"),
     expiresAt: integer("expiresAt", { mode: "timestamp" }),
     uploadLinkId: text("uploadLinkId").notNull(),
     userId: text("userId").notNull(),

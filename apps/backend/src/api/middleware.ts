@@ -270,8 +270,8 @@ export class DieselMiddlewares {
         throw new HTTPException(401, { message: "Unauthorized", cause: "Invalid token" });
 
       const query = c.query.query || "";
-      const limit = parseInt(c.query.limit || "10");
-      const page = parseInt(c.query.page || "1");
+      const limit = parseInt(c.query.limit || "50") || 50;
+      const page = parseInt(c.query.page || "1") || 1;
       const skip = (page - 1) * limit;
 
       const links = await this.linkRepository.findUserLinks(
@@ -331,8 +331,8 @@ export class DieselMiddlewares {
       if (!linkToken || !linkId)
         throw new HTTPException(400, { message: "Token param or linkId missing" });
 
-      const limit = parseInt(c.query.limit || "10");
-      const page = parseInt(c.query.page || "1");
+      const limit = parseInt(c.query.limit || "50") || 50;
+      const page = parseInt(c.query.page || "1") || 1;
       const skip = (page - 1) * limit;
 
       const sortParam = c.query.sort;

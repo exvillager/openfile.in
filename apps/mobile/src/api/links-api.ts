@@ -1,4 +1,10 @@
-import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { API_URL } from "../constant";
 import { checkUnauthorized } from "./auth-guard";
 
@@ -14,12 +20,15 @@ export interface Link {
   isActive: boolean;
 }
 
+export type FileFilterValue = "HIDE" | null;
+
 export interface FileItem {
   id: string;
   name: string;
   size: number;
   url: string;
   mimeType?: string;
+  filter?: string | null;
   createdAt: string;
 }
 
@@ -194,5 +203,65 @@ const deleteLinkById = async (id: string) => {
 export function useDeleteLink() {
   return useMutation({
     mutationFn: (id: string) => deleteLinkById(id),
+  });
+}
+
+const updateFileFilter = async ({
+  linkId,
+  fileId,
+  filter,
+}: {
+  linkId: string;
+  fileId: string;
+  filter: FileFilterValue;
+}) => {
+  const res = await fetch(`${API_URL}/api/v1/file/${linkId}/files/${fileId}/filter`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ filter }),
+  });
+  checkUnauthorized(res);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.error || "Failed to update file filter");
+  return data as { data: { id: string; filter: FileFilterValue } };
+};
+
+export function useUpdateFileFilter(linkId: string, token: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ fileId, filter }: { fileId: string; filter: FileFilterValue }) =>
+      updateFileFilter({ linkId, fileId, filter }),
+    onMutate: async ({ fileId, filter }) => {
+      await queryClient.cancelQueries({ queryKey: ["files", linkId, token] });
+      const snapshots = queryClient.getQueriesData<
+        InfiniteData<{ data: FileItem[]; page: number }>
+      >({ queryKey: ["files", linkId, token] });
+
+      queryClient.setQueriesData<InfiniteData<{ data: FileItem[]; page: number }>>(
+        { queryKey: ["files", linkId, token] },
+        (old) => {
+          if (!old) return old;
+          return {
+            ...old,
+            pages: old.pages.map((page) => ({
+              ...page,
+              data: page.data.map((f) => (f.id === fileId ? { ...f, filter } : f)),
+            })),
+          };
+        },
+      );
+
+      return { snapshots };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (!ctx?.snapshots) return;
+      for (const [key, data] of ctx.snapshots) {
+        queryClient.setQueryData(key, data);
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["files", linkId, token] });
+    },
   });
 }

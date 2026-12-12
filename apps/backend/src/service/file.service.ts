@@ -1,7 +1,12 @@
 import { redis } from "../config/redis";
 import { ApiError } from "../utils/apiError";
 import ApiResponse from "../utils/apiRespone";
-import { IFileRepo, IFileService, NotifyUploadParams } from "../interface/file.interface";
+import {
+  FileFilterValue,
+  IFileRepo,
+  IFileService,
+  NotifyUploadParams,
+} from "../interface/file.interface";
 import { IStorage } from "../interface/storage.interface";
 import { ILinkRepo, Link } from "../interface/link.interface";
 import { IDeleteFileRepo } from "../interface/delete-file.interface";
@@ -189,5 +194,27 @@ export default class FileService implements IFileService {
     });
 
     return new ApiResponse(200, "File deleted successfully", {});
+  };
+
+  updateFileFilter = async (
+    link_id: string,
+    file_id: string,
+    user_id: string,
+    filter: FileFilterValue,
+  ) => {
+    const link = await this.link_repository.findLinkByIdAndUser(link_id, user_id);
+    if (!link) {
+      throw new ApiError("Link doesn't exist or unauthorized.", 404);
+    }
+
+    const updated = await this.fileRepository.updateFileFilter(file_id, link.id, user_id, filter);
+    if (!updated) {
+      throw new ApiError("File doesn't exist or unauthorized.", 404);
+    }
+
+    return new ApiResponse(200, "File filter updated successfully", {
+      id: updated.id,
+      filter: updated.filter,
+    });
   };
 }

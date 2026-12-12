@@ -93,6 +93,10 @@ export const notifyUploadSchema = z.object({
   name: z.string().optional(),
 });
 
+export const updateFileFilterSchema = z.object({
+  filter: z.enum(["HIDE"]).nullable(),
+});
+
 // export const downloadPreSignedRequestSchema = z.object({
 //     token: z.string(),
 //     s3key: z.string(),

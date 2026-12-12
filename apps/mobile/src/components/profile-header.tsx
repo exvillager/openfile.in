@@ -10,7 +10,7 @@ export const ProfileHeader = () => {
   function handleLogout() {
     Alert.alert(
       "Log out?",
-      "This also deletes saved files, remembered link keys and hidden marks from this phone.",
+      "This also deletes saved files and remembered link keys from this phone.",
       [
         { text: "Cancel", style: "cancel" },
         {

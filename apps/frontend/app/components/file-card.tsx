@@ -7,7 +7,7 @@ import Spinner from "./spinner";
 import PreviewFile, { isPreviewable } from "./preview-file";
 import AlertMenu from "./alert-menu";
 import { toast } from "sonner";
-import { useDeleteFileFromLink } from "~/service/api";
+import { useDeleteFileFromLink, useUpdateFileFilter } from "~/service/api";
 import { NBCard, nbButtonClass } from "./ui/neobrutal";
 
 type FileCardProps = {
@@ -47,8 +47,25 @@ export function FileCard({ file, iv, ivkey, token, linkId, onDeleted }: FileCard
   const menuRef = useRef<HTMLDivElement>(null);
 
   const ext = getFileExt(file.name);
+  const isHidden = file.filter === "HIDE";
 
   const { mutateAsync: deleteFile, isPending: isDeleting } = useDeleteFileFromLink();
+  const { mutateAsync: updateFileFilter, isPending: isUpdatingFilter } = useUpdateFileFilter();
+
+  const handleToggleHidden = async () => {
+    try {
+      await updateFileFilter({
+        linkId,
+        fileId: file.id,
+        filter: isHidden ? null : "HIDE",
+      });
+      toast.success(isHidden ? "File unhidden" : "File hidden");
+      onDeleted();
+    } catch (error) {
+      console.error("Failed to update file filter:", error);
+      toast.error("Failed to update file visibility.");
+    }
+  };
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -152,10 +169,14 @@ export function FileCard({ file, iv, ivkey, token, linkId, onDeleted }: FileCard
         <div className="relative flex-shrink-0" ref={menuRef}>
           <button
             onClick={() => setMenuOpen((prev) => !prev)}
-            disabled={isDeleting}
+            disabled={isDeleting || isUpdatingFilter}
             className="p-1.5 rounded-md border-2 border-black text-black hover:bg-[#FFF8E7] transition-colors disabled:opacity-40"
           >
-            {isDeleting ? <Spinner size={13} color="black" /> : <MoreVertical size={16} />}
+            {isDeleting || isUpdatingFilter ? (
+              <Spinner size={13} color="black" />
+            ) : (
+              <MoreVertical size={16} />
+            )}
           </button>
 
           {menuOpen && (
@@ -164,6 +185,15 @@ export function FileCard({ file, iv, ivkey, token, linkId, onDeleted }: FileCard
               shadow="sm"
               className="absolute right-0 top-full mt-1 w-36 z-10 overflow-hidden"
             >
+              <button
+                onClick={() => {
+                  setMenuOpen(false);
+                  handleToggleHidden();
+                }}
+                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-bold text-black hover:bg-[#FFF8E7] transition-colors border-b border-black/10"
+              >
+                {isHidden ? <Eye size={13} /> : <EyeOff size={13} />} {isHidden ? "Unhide" : "Hide"}
+              </button>
               <button
                 onClick={() => {
                   setMenuOpen(false);

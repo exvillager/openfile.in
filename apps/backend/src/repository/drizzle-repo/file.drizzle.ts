@@ -4,6 +4,7 @@ import { files, links } from "@/db";
 import {
   ConfirmUploadParams,
   CreatePendingFileParams,
+  FileFilterValue,
   IFileRepo,
 } from "@/interface/file.interface";
 import { DrizzleClient } from "./user.drizzle";
@@ -187,6 +188,26 @@ export class FileRepositoryDrizzle implements IFileRepo {
     //     .where(and(eq(links.id, link_id), eq(links.userId, user_id)))
 
     return deletedFile;
+  }
+
+  async updateFileFilter(fileId: string, linkId: string, userId: string, filter: FileFilterValue) {
+    const [updatedFile] = await this.client
+      .update(files)
+      .set({
+        filter,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(files.id, fileId),
+          eq(files.uploadLinkId, linkId),
+          eq(files.userId, userId),
+          eq(files.status, "CONFIRMED"),
+        ),
+      )
+      .returning();
+
+    return updatedFile ?? null;
   }
 
   async find_expired_pending_files(limit: number) {

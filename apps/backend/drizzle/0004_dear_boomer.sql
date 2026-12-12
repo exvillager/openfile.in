@@ -1,0 +1,1 @@
+ALTER TABLE "File" ADD COLUMN "filter" varchar(50);

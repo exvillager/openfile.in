@@ -2,7 +2,7 @@ import { ContextType } from "diesel-core";
 import { IFileService } from "../../interface/file.interface";
 import { handleErrorResponse } from "../../utils/handle-error";
 import ApiResponse from "../../utils/apiRespone";
-import { notifyUploadSchema } from "../../zod/schema";
+import { notifyUploadSchema, updateFileFilterSchema } from "../../zod/schema";
 import { User } from "../../interface/user.interface";
 import { Link } from "../../interface/link.interface";
 import { mustGet } from "../../utils/mustGet";
@@ -134,6 +134,35 @@ export default class DieselFileController {
       return c.json({ message: apiResponse.message }, apiResponse.statusCode);
     } catch (error) {
       console.error("deleteFileFromLink error:", error);
+      return handleErrorResponse(c, error);
+    }
+  };
+
+  updateFileFilter = async (c: ContextType) => {
+    try {
+      const user = mustGet<User>(c, "user");
+      const link_id = c.params.id;
+      const file_id = c.params.file_id;
+
+      if (!link_id || !file_id) {
+        return c.json({ error: "Missing or invalid parameters" }, 400);
+      }
+
+      const body = await c.body;
+      const parsed = updateFileFilterSchema.safeParse(body);
+      if (!parsed.success) {
+        return c.json({ error: parsed.error.issues[0].message }, 400);
+      }
+
+      const apiResponse = await this.fileService.updateFileFilter(
+        link_id,
+        file_id,
+        user.id,
+        parsed.data.filter,
+      );
+      return c.json(apiResponse, apiResponse.statusCode);
+    } catch (error) {
+      console.error("updateFileFilter error:", error);
       return handleErrorResponse(c, error);
     }
   };
