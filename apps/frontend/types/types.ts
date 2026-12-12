@@ -23,6 +23,7 @@ export interface FileItem {
   uploadLinkId: string;
   url: string;
   userId: string;
+  filter?: string | null;
 }
 
 export interface createLinkArgs {

@@ -4,6 +4,9 @@ import { Link } from "./link.interface";
 
 export type FileRow = typeof files.$inferSelect;
 
+export const FILE_FILTERS = ["HIDE"] as const;
+export type FileFilterValue = (typeof FILE_FILTERS)[number] | null;
+
 export type NotifyUploadParams = { link: Link; s3Key: string; fileSize: number; name?: string };
 
 /** Reservation written when a presigned upload URL is handed out. */
@@ -49,6 +52,12 @@ export interface IFileService {
     file_id: string,
     user_id: string,
   ): Promise<ApiResponse>;
+  updateFileFilter(
+    link_id: string,
+    file_id: string,
+    user_id: string,
+    filter: FileFilterValue,
+  ): Promise<ApiResponse>;
 }
 
 export interface IFileRepo {
@@ -86,6 +95,13 @@ export interface IFileRepo {
   get_file_by_id_and_userid(file_id: string, user_id: string): Promise<FileRow | undefined>;
 
   delete_file_from_link(file_id: string, link_id: string, user_id: string): Promise<FileRow | null>;
+
+  updateFileFilter(
+    fileId: string,
+    linkId: string,
+    userId: string,
+    filter: FileFilterValue,
+  ): Promise<FileRow | null>;
 
   /** Reservations whose deadline has passed and that were never confirmed. */
   find_expired_pending_files(limit: number): Promise<ExpiredPendingFile[]>;

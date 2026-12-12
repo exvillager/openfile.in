@@ -4,7 +4,7 @@ import { emitVaultChange } from "./crypto";
 
 /**
  * Deletes everything sensitive this app keeps on the phone: decrypted files in the vault,
- * remembered link keys (`key:<token>`) and hidden-file marks (`hidden:<linkId>`).
+ * remembered link keys (`key:<token>`) and any legacy hidden-file marks (`hidden:<linkId>`).
  * Used on an explicit logout; an expired session (401) does not wipe.
  */
 export async function wipeLocalData(): Promise<void> {

@@ -3,14 +3,18 @@ import { View, Text, FlatList, TouchableOpacity, Alert, ActivityIndicator } from
 import { useLocalSearchParams, router } from "expo-router";
 import { AntDesign } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
-import { useUserFilesQuery, type FileItem, type FileSort } from "@/src/api/links-api";
+import {
+  useUpdateFileFilter,
+  useUserFilesQuery,
+  type FileItem,
+  type FileSort,
+} from "@/src/api/links-api";
 import FileSearchSort from "@/src/components/file-search-sort";
 import FileCard from "@/src/components/file-card";
 import FilesListHeader from "@/src/components/files-list-header";
 import FileFilterChips, { type FileFilter } from "@/src/components/file-filter-chips";
 import MediaViewer from "@/src/components/media-viewer";
 import { getFileKind } from "@/src/utils/file-utils";
-import { useHiddenFiles } from "@/src/utils/hidden-files";
 import { loadLinkKey, saveLinkKey } from "@/src/utils/link-keys";
 import { COLORS, LIMIT } from "@/src/constant";
 import ScreenView from "@/src/components/safe-area-view-component";
@@ -37,9 +41,30 @@ export default function LinkDetailScreen() {
 
   const [filter, setFilter] = useState<FileFilter>("all");
   const [viewerFileId, setViewerFileId] = useState<string | null>(null);
-  const { hidden, toggle: toggleHidden } = useHiddenFiles(id);
+  const { mutate: setFileFilter } = useUpdateFileFilter(id, token);
 
   const files = useMemo(() => data?.pages.flatMap((p) => p.data) ?? [], [data]);
+  const hidden = useMemo(() => {
+    const set = new Set<string>();
+    for (const f of files) {
+      if (f.filter === "HIDE") set.add(f.id);
+    }
+    return set;
+  }, [files]);
+  const toggleHidden = useCallback(
+    (fileId: string) => {
+      const nextFilter = hidden.has(fileId) ? null : "HIDE";
+      setFileFilter(
+        { fileId, filter: nextFilter },
+        {
+          onError: (e) => {
+            Alert.alert("Error", e instanceof Error ? e.message : "Failed to update file");
+          },
+        },
+      );
+    },
+    [hidden, setFileFilter],
+  );
   // Hidden files live only under the "Hidden" filter; all other filters (and counts) skip them.
   const counts = useMemo(() => {
     const c: Record<FileFilter, number> = { all: 0, image: 0, video: 0, other: 0, hidden: 0 };

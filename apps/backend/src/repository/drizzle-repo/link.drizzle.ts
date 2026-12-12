@@ -207,6 +207,7 @@ export class LinkRepositoryDrizzle implements ILinkRepo {
         name: true,
         url: true,
         size: true,
+        filter: true,
         createdAt: true,
       },
       offset: skip,

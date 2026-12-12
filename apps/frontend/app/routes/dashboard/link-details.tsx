@@ -18,6 +18,7 @@ function LinkPage() {
   const [iv, setIv] = useState("");
   const [inputValue, setInputValue] = useState("");
   const [showKeyIvInput, setShowKeyIvInput] = useState(false);
+  const [filter, setFilter] = useState<"all" | "hidden">("all");
 
   const page = 1;
   const limit = 50;
@@ -28,7 +29,12 @@ function LinkPage() {
     page,
     limit,
   );
-  const files = data?.data;
+  const files: FileItem[] = data?.data ?? [];
+  const hiddenCount = files.filter((f) => f.filter === "HIDE").length;
+  const visibleCount = files.length - hiddenCount;
+  const filteredFiles = files.filter((f) =>
+    filter === "hidden" ? f.filter === "HIDE" : f.filter !== "HIDE",
+  );
 
   useEffect(() => {
     const hashParams = new URLSearchParams(window.location.hash.slice(1));
@@ -135,11 +141,35 @@ function LinkPage() {
         </NBCard>
       )}
 
+      {/* Filter tabs */}
+      {files.length > 0 && (
+        <div className="flex items-center gap-2 mb-5">
+          <button
+            onClick={() => setFilter("all")}
+            className={nbButtonClass({
+              color: filter === "all" ? "yellow" : "white",
+              size: "sm",
+            })}
+          >
+            All ({visibleCount})
+          </button>
+          <button
+            onClick={() => setFilter("hidden")}
+            className={nbButtonClass({
+              color: filter === "hidden" ? "yellow" : "white",
+              size: "sm",
+            })}
+          >
+            Hidden ({hiddenCount})
+          </button>
+        </div>
+      )}
+
       {/* File grid */}
-      {files?.length > 0 ? (
+      {filteredFiles.length > 0 ? (
         <div className="max-h-[70vh] overflow-y-auto pr-1">
           <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-            {files.map((file: FileItem) => (
+            {filteredFiles.map((file: FileItem) => (
               <FileCard
                 key={file.id}
                 file={file}
@@ -160,9 +190,19 @@ function LinkPage() {
           <div className="w-14 h-14 rounded-2xl bg-[#FFF8E7] border-2 border-black flex items-center justify-center mb-4">
             <Files size={22} />
           </div>
-          <p className="text-black font-extrabold mb-1">No files uploaded yet</p>
+          <p className="text-black font-extrabold mb-1">
+            {files.length === 0
+              ? "No files uploaded yet"
+              : filter === "hidden"
+                ? "No hidden files"
+                : "All files are hidden"}
+          </p>
           <p className="text-black/60 text-sm font-medium">
-            Share the upload link to receive encrypted files.
+            {files.length === 0
+              ? "Share the upload link to receive encrypted files."
+              : filter === "hidden"
+                ? "Files you hide will show up here."
+                : "Switch to the Hidden tab to view hidden files."}
           </p>
         </NBCard>
       )}

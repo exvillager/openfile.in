@@ -116,6 +116,7 @@ export interface ILinkRepo {
       createdAt: Date;
       url: string;
       size: bigint;
+      filter: string | null;
     }[];
   } | null>;
 

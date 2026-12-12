@@ -11,7 +11,7 @@ function Profile() {
   const [searchText, setSearchText] = useState("");
   const [debouncedSearch, setDebounceSearch] = useState<string | null>(null);
 
-  const limit = 10;
+  const limit = 50;
   const { data, isLoading, isError, refetch } = useUserLinksQuery(page, searchText, limit);
   const {
     data: storageUsed,

@@ -79,6 +79,7 @@ export const files = pgTable(
     size: bigint("size", { mode: "bigint" }).notNull(),
     keyUsed: boolean("keyUsed").default(false).notNull(),
     status: fileStatus("status").default("PENDING").notNull(),
+    filter: varchar("filter", { length: 50 }),
     // Deadline for the client to confirm the upload. Null once the file is CONFIRMED.
     expiresAt: timestamp("expiresAt"),
     uploadLinkId: uuid("uploadLinkId")

@@ -95,7 +95,7 @@ export function useValidateTokenQuery(token: string) {
   });
 }
 
-const fetchUserLinks = async ({ page = 1, searchQuery = "", limit = 10 }) => {
+const fetchUserLinks = async ({ page = 1, searchQuery = "", limit = 50 }) => {
   const res = await apiFetch(
     `${backendUrl}/api/v1/link?page=${page}&limit=${limit}&query=${searchQuery}`,
     {
@@ -109,7 +109,7 @@ const fetchUserLinks = async ({ page = 1, searchQuery = "", limit = 10 }) => {
 
   return res.json();
 };
-export function useUserLinksQuery(page: number, searchQuery: string, limit: number = 10) {
+export function useUserLinksQuery(page: number, searchQuery: string, limit: number = 50) {
   return useQuery({
     queryKey: ["user-links"],
     queryFn: () => fetchUserLinks({ page, searchQuery, limit }),
@@ -385,6 +385,27 @@ const deleteFileFromLink = async ({ linkId, fileId }: { linkId: string; fileId: 
 export function useDeleteFileFromLink() {
   return useMutation({
     mutationFn: deleteFileFromLink,
+  });
+}
+
+const updateFileFilter = async ({
+  linkId,
+  fileId,
+  filter,
+}: {
+  linkId: string;
+  fileId: string;
+  filter: "HIDE" | null;
+}) => {
+  const res = await axiosInstance.put(`/api/v1/file/${linkId}/files/${fileId}/filter`, {
+    filter,
+  });
+  return res.data;
+};
+
+export function useUpdateFileFilter() {
+  return useMutation({
+    mutationFn: updateFileFilter,
   });
 }
 
