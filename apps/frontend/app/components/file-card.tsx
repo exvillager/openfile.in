@@ -25,20 +25,6 @@ function getFileExt(name: string) {
   return name.split(".").pop()?.toUpperCase() ?? "FILE";
 }
 
-function getExtColor(ext: string): string {
-  const images = ["JPG", "JPEG", "PNG", "GIF", "WEBP", "SVG", "AVIF"];
-  const videos = ["MP4", "MOV", "AVI", "MKV", "WEBM"];
-  const docs = ["PDF", "DOC", "DOCX", "TXT", "MD"];
-  const code = ["JS", "TS", "TSX", "JSX", "PY", "GO", "RS", "JSON"];
-  const archives = ["ZIP", "RAR", "TAR", "GZ", "7Z"];
-  if (images.includes(ext)) return "bg-[#6EC1FF]";
-  if (videos.includes(ext)) return "bg-[#FF6FA5]";
-  if (docs.includes(ext)) return "bg-[#FFD400]";
-  if (code.includes(ext)) return "bg-[#A3FF66]";
-  if (archives.includes(ext)) return "bg-[#FFD400]";
-  return "bg-[#FFF8E7]";
-}
-
 export function FileCard({
   file,
   iv,
@@ -180,41 +166,40 @@ export function FileCard({
   return (
     <NBCard
       color="white"
-      className={`p-4 flex flex-col gap-3 ${selected ? "ring-2 ring-black bg-[#FFFDF2]" : ""}`}
+      shadow="sm"
+      className={`p-3.5 flex flex-col gap-3 ${selected ? "ring-1 ring-[#111111] bg-[#FFFDF4]" : ""}`}
     >
       {/* File info */}
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-2.5">
         {onToggleSelect && (
           <input
             type="checkbox"
             checked={selected}
             onChange={onToggleSelect}
             aria-label={`Select ${file.name}`}
-            className="mt-2.5 h-4 w-4 accent-black cursor-pointer flex-shrink-0"
+            className="mt-2.5 h-4 w-4 accent-[#FFD400] cursor-pointer flex-shrink-0"
           />
         )}
-        <div
-          className={`w-10 h-10 rounded-lg border-2 border-black flex items-center justify-center flex-shrink-0 ${getExtColor(ext)}`}
-        >
-          <span className="text-[9px] font-extrabold font-mono text-black">{ext}</span>
+        <div className="w-9 h-9 rounded-lg border border-[#111111]/80 bg-[#FFF8E7] flex items-center justify-center flex-shrink-0">
+          <span className="text-[9px] font-bold font-mono text-black">{ext}</span>
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <p className="text-sm font-bold text-black truncate" title={file.name}>
+            <p className="text-sm font-semibold text-black truncate" title={file.name}>
               {file.name}
             </p>
             {isStarred && (
               <Star size={13} className="text-amber-500 fill-amber-400 flex-shrink-0" />
             )}
           </div>
-          <p className="text-xs text-black/60 mt-0.5 font-medium">{filesize(file.size)}</p>
+          <p className="text-xs text-black/55 mt-0.5">{filesize(file.size)}</p>
         </div>
 
         <div className="relative flex-shrink-0" ref={menuRef}>
           <button
             onClick={() => setMenuOpen((prev) => !prev)}
             disabled={isDeleting || isUpdatingFilter}
-            className="p-1.5 rounded-md border-2 border-black text-black hover:bg-[#FFF8E7] transition-colors disabled:opacity-40"
+            className="p-1.5 rounded-md border border-[#111111]/80 text-black hover:bg-[#FFF8E7] transition-colors disabled:opacity-40"
           >
             {isDeleting || isUpdatingFilter ? (
               <Spinner size={13} color="black" />
@@ -234,7 +219,7 @@ export function FileCard({
                   setMenuOpen(false);
                   handleToggleStar();
                 }}
-                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-bold text-black hover:bg-[#FFF8E7] transition-colors border-b border-black/10"
+                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-black hover:bg-[#FFF8E7] transition-colors border-b border-black/10"
               >
                 <Star
                   size={13}
@@ -247,7 +232,7 @@ export function FileCard({
                   setMenuOpen(false);
                   handleToggleHidden();
                 }}
-                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-bold text-black hover:bg-[#FFF8E7] transition-colors border-b border-black/10"
+                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-black hover:bg-[#FFF8E7] transition-colors border-b border-black/10"
               >
                 {isHidden ? <Eye size={13} /> : <EyeOff size={13} />} {isHidden ? "Unhide" : "Hide"}
               </button>
@@ -256,7 +241,7 @@ export function FileCard({
                   setMenuOpen(false);
                   setConfirmOpen(true);
                 }}
-                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-bold text-red-600 hover:bg-red-50 transition-colors"
+                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 transition-colors"
               >
                 <Trash2 size={13} /> Delete
               </button>
@@ -276,7 +261,7 @@ export function FileCard({
 
       {/* Preview */}
       {showPreview && (
-        <div className="rounded-lg overflow-hidden border-2 border-black bg-[#FFF8E7]">
+        <div className="rounded-lg overflow-hidden border border-[#111111]/80 bg-[#FFF8E7]">
           <PreviewFile file={file} previewUrl={decryptedUrl} isLoading={isProcessing} />
         </div>
       )}

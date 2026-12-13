@@ -18,11 +18,11 @@ function Header() {
   ];
 
   return (
-    <header className="sticky top-0 z-50 border-b-[3px] border-black bg-[#FFF8E7]">
-      <nav className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
+    <header className="sticky top-0 z-50 border-b border-black/15 bg-[#FFF8E7]/95 backdrop-blur-sm">
+      <nav className="max-w-5xl mx-auto px-6 py-3.5 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <OpenfileLogo />
-          <Link to={"/"} className="text-sm font-extrabold text-black">
+          <Link to={"/"} className="text-sm font-bold text-black tracking-tight">
             OpenFile
           </Link>
         </div>
@@ -66,7 +66,7 @@ function Header() {
       </nav>
 
       {mobileOpen && (
-        <div className="md:hidden border-t-[3px] border-black bg-[#FFF8E7] px-6 py-4 flex flex-col gap-4">
+        <div className="md:hidden border-t border-black/15 bg-[#FFF8E7] px-6 py-4 flex flex-col gap-4">
           {navLinks.map((l) => (
             <a
               key={l.label}

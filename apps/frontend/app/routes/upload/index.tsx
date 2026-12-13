@@ -204,12 +204,12 @@ function UploadPage() {
       <div className="max-w-xl mx-auto py-10 px-4">
         {/* Header */}
         <div className="text-center mb-8">
-          <NBBadge color="green" className="mb-4">
-            <Lock size={12} strokeWidth={3} />
+          <NBBadge color="white" className="mb-4">
+            <Lock size={11} strokeWidth={2.25} />
             End-to-end encrypted upload
           </NBBadge>
-          <h1 className="text-2xl font-extrabold text-black">Upload Files</h1>
-          <p className="text-black/60 text-sm mt-1 font-medium">
+          <h1 className="text-xl font-bold tracking-tight text-black">Upload Files</h1>
+          <p className="text-black/60 text-sm mt-1">
             Files are encrypted in your browser before uploading.
           </p>
         </div>
@@ -225,10 +225,10 @@ function UploadPage() {
             onDragEnter={() => setIsDragging(true)}
             onDragLeave={() => setIsDragging(false)}
             onDrop={handleDrop}
-            className={`relative cursor-pointer rounded-xl border-[3px] border-dashed p-10 text-center transition-all duration-200 ${
+            className={`relative cursor-pointer rounded-xl border-[1.5px] border-dashed p-9 text-center transition-all duration-200 ${
               isDragging
-                ? "border-black bg-[#FFD400]/30"
-                : "border-black bg-white hover:bg-[#FFF8E7]"
+                ? "border-[#111111] bg-[#FFD400]/25"
+                : "border-[#111111]/60 bg-white hover:border-[#111111] hover:bg-[#FFFDF6]"
             }`}
           >
             <input
@@ -239,18 +239,18 @@ function UploadPage() {
               onChange={(e) => addFiles(e.target.files ? Array.from(e.target.files) : [])}
             />
             <div
-              className={`w-14 h-14 rounded-xl border-2 border-black flex items-center justify-center mx-auto mb-4 transition-colors ${
+              className={`w-12 h-12 rounded-xl border-[1.5px] border-[#111111] flex items-center justify-center mx-auto mb-3.5 transition-colors ${
                 isDragging ? "bg-[#FFD400]" : "bg-[#FFF8E7]"
               }`}
             >
-              <Upload size={22} className="text-black" strokeWidth={2.5} />
+              <Upload size={20} className="text-black" strokeWidth={2} />
             </div>
-            <p className="text-black font-extrabold mb-1">
+            <p className="text-black font-bold mb-1">
               {isDragging ? "Drop files here" : "Drag files here or click to browse"}
             </p>
-            <p className="text-black/60 text-sm font-medium">Any file type supported</p>
+            <p className="text-black/60 text-sm">Any file type supported</p>
             {isFreeUser && (
-              <p className="text-black/50 text-xs mt-2 font-bold">
+              <p className="text-black/50 text-xs mt-2 font-semibold">
                 Max {MAX_FREE_USER_UPLOAD_MB}MB total
               </p>
             )}
@@ -259,8 +259,8 @@ function UploadPage() {
           {/* Upload mode toggle */}
           <NBCard color="white" shadow="sm" className="flex items-center justify-between px-4 py-3">
             <div>
-              <p className="text-sm text-black font-extrabold">Upload Mode</p>
-              <p className="text-xs text-black/60 mt-0.5 font-medium">
+              <p className="text-sm text-black font-bold">Upload Mode</p>
+              <p className="text-xs text-black/60 mt-0.5">
                 {uploadMode === "sequential"
                   ? "Files upload one at a time"
                   : "All files upload simultaneously"}
@@ -268,7 +268,7 @@ function UploadPage() {
             </div>
             <div className="flex items-center gap-3">
               <span
-                className={`text-xs font-bold ${uploadMode === "sequential" ? "text-black" : "text-black/40"}`}
+                className={`text-xs font-semibold ${uploadMode === "sequential" ? "text-black" : "text-black/40"}`}
               >
                 Sequential
               </span>
@@ -277,7 +277,7 @@ function UploadPage() {
                 onClick={() =>
                   setUploadMode((prev) => (prev === "sequential" ? "parallel" : "sequential"))
                 }
-                className={`relative inline-flex h-6 w-11 items-center rounded-full border-2 border-black transition-colors duration-200 ${
+                className={`relative inline-flex h-6 w-11 items-center rounded-full border-[1.5px] border-[#111111] transition-colors duration-200 ${
                   uploadMode === "parallel" ? "bg-[#FFD400]" : "bg-white"
                 }`}
               >
@@ -288,7 +288,7 @@ function UploadPage() {
                 />
               </button>
               <span
-                className={`text-xs font-bold ${uploadMode === "parallel" ? "text-black" : "text-black/40"}`}
+                className={`text-xs font-semibold ${uploadMode === "parallel" ? "text-black" : "text-black/40"}`}
               >
                 Parallel
               </span>
@@ -296,7 +296,7 @@ function UploadPage() {
           </NBCard>
 
           {errorMessage && (
-            <div className="flex items-start gap-2 p-3 rounded-lg bg-red-100 border-2 border-red-600 text-red-700 text-sm font-bold">
+            <div className="flex items-start gap-2 p-3 rounded-lg bg-red-50 border-[1.5px] border-red-600 text-red-700 text-sm font-semibold">
               <AlertTriangle size={16} className="flex-shrink-0 mt-0.5" />
               {errorMessage}
             </div>
@@ -322,22 +322,20 @@ function UploadPage() {
 
         {/* Selected Files */}
         {files.length > 0 && (
-          <NBCard color="white" className="mt-6 overflow-hidden">
-            <div className="flex justify-between items-center px-4 py-3 border-b-[3px] border-black">
+          <NBCard color="white" shadow="sm" className="mt-6 overflow-hidden">
+            <div className="flex justify-between items-center px-4 py-3 border-b border-black/15">
               <div>
-                <h2 className="text-black text-sm font-extrabold">
+                <h2 className="text-black text-sm font-bold">
                   {files.length} file{files.length > 1 ? "s" : ""} selected
                 </h2>
-                <p className="text-black/60 text-xs mt-0.5 font-medium">
-                  Total: {filesize(totalSize)}
-                </p>
+                <p className="text-black/60 text-xs mt-0.5">Total: {filesize(totalSize)}</p>
               </div>
               <button
                 onClick={() => {
                   setSelectedFiles([]);
                   reset();
                 }}
-                className="text-black/60 hover:text-black transition-colors p-1.5 rounded-md border-2 border-black bg-white hover:bg-[#FFF8E7]"
+                className="text-black/60 hover:text-black transition-colors p-1.5 rounded-md border-[1.5px] border-[#111111] bg-white hover:bg-[#FFF8E7]"
               >
                 <X size={16} />
               </button>

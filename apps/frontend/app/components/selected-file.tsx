@@ -24,16 +24,16 @@ export function SelectedFilesList({ files }: { files: File[] | undefined }) {
         return (
           <NBCard key={file.name} color="white" shadow="sm" className="flex items-center gap-3 p-3">
             {/* Ext badge */}
-            <div className="w-10 h-10 rounded-md bg-[#FFF8E7] border-2 border-black flex items-center justify-center flex-shrink-0">
-              <span className="text-[9px] font-extrabold text-black font-mono">
+            <div className="w-9 h-9 rounded-md bg-[#FFF8E7] border border-[#111111] flex items-center justify-center flex-shrink-0">
+              <span className="text-[9px] font-bold text-black font-mono">
                 {getFileExt(file.name)}
               </span>
             </div>
 
             {/* Info */}
             <div className="flex-1 min-w-0">
-              <p className="text-sm text-black font-bold truncate">{file.name}</p>
-              <p className="text-xs text-black/60 font-medium">{filesize(file.size)}</p>
+              <p className="text-sm text-black font-semibold truncate">{file.name}</p>
+              <p className="text-xs text-black/55">{filesize(file.size)}</p>
 
               {status && (
                 <div className="mt-1.5">

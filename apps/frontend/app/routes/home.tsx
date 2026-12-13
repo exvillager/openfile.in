@@ -63,18 +63,18 @@ export default function App() {
         {/* Hero */}
         <section className="px-6 pt-20 pb-16 md:pt-28 md:pb-24">
           <div className="max-w-2xl mx-auto text-center">
-            <NBBadge color="white" className="mb-6 uppercase tracking-wide">
-              <Lock size={12} strokeWidth={3} />
+            <NBBadge color="white" className="mb-6">
+              <Lock size={11} strokeWidth={2.25} />
               Zero-Knowledge Encryption
             </NBBadge>
-            <h1 className="text-5xl sm:text-6xl font-extrabold tracking-tight leading-[1.05] mb-5">
+            <h1 className="text-4xl sm:text-5xl font-bold tracking-tight leading-[1.08] mb-5">
               Receive files privately.
             </h1>
-            <p className="text-black/70 text-lg mb-8 leading-relaxed max-w-lg mx-auto font-medium">
+            <p className="text-black/65 text-base sm:text-lg mb-8 leading-relaxed max-w-lg mx-auto">
               Create an encrypted upload link. Share it. Anyone can send you files — encrypted in
               their browser before they leave their device.
             </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <Link to="/dashboard" className={nbButtonClass({ color: "yellow" })}>
                 Get Started Free
               </Link>
@@ -86,14 +86,14 @@ export default function App() {
         </section>
 
         {/* Features */}
-        <section id="features" className="px-6 py-16 border-t-[3px] border-black">
+        <section id="features" className="px-6 py-16 border-t border-black/15">
           <div className="max-w-4xl mx-auto">
-            <h2 className="text-2xl font-extrabold text-black mb-8">Why OpenFile</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <h2 className="text-xl font-bold tracking-tight text-black mb-7">Why OpenFile</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {features.map((f) => (
-                <NBCard key={f.title} color={f.color} className="p-5">
-                  <h3 className="text-sm font-extrabold text-black mb-1.5">{f.title}</h3>
-                  <p className="text-black/75 text-sm leading-relaxed font-medium">{f.desc}</p>
+                <NBCard key={f.title} color="white" shadow="sm" className="p-5">
+                  <h3 className="text-sm font-bold text-black mb-1.5">{f.title}</h3>
+                  <p className="text-black/65 text-sm leading-relaxed">{f.desc}</p>
                 </NBCard>
               ))}
             </div>
@@ -101,18 +101,24 @@ export default function App() {
         </section>
 
         {/* How it works */}
-        <section id="how-it-works" className="px-6 py-16 border-t-[3px] border-black">
+        <section id="how-it-works" className="px-6 py-16 border-t border-black/15">
           <div className="max-w-2xl mx-auto">
-            <h2 className="text-2xl font-extrabold text-black mb-8">How it works</h2>
-            <ol className="space-y-5">
+            <h2 className="text-xl font-bold tracking-tight text-black mb-7">How it works</h2>
+            <ol className="space-y-4">
               {steps.map((s) => (
-                <NBCard key={s.num} as="li" color="white" className="p-5 flex gap-5 items-start">
-                  <span className="flex-shrink-0 w-9 h-9 flex items-center justify-center bg-[#FFD400] border-2 border-black rounded-md text-sm font-extrabold">
+                <NBCard
+                  key={s.num}
+                  as="li"
+                  color="white"
+                  shadow="sm"
+                  className="p-5 flex gap-4 items-start"
+                >
+                  <span className="flex-shrink-0 w-8 h-8 flex items-center justify-center bg-[#FFD400] border-[1.5px] border-[#111111] rounded-md text-xs font-bold">
                     {s.num}
                   </span>
                   <div>
-                    <h3 className="text-sm font-extrabold text-black mb-1">{s.title}</h3>
-                    <p className="text-black/70 text-sm leading-relaxed font-medium">{s.desc}</p>
+                    <h3 className="text-sm font-bold text-black mb-1">{s.title}</h3>
+                    <p className="text-black/65 text-sm leading-relaxed">{s.desc}</p>
                   </div>
                 </NBCard>
               ))}

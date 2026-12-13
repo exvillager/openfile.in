@@ -119,12 +119,16 @@ function UserLinks({ links, handleRefresh }: { links: LinkItem[]; handleRefresh:
 
   if (links.length === 0) {
     return (
-      <NBCard color="white" className="flex flex-col items-center justify-center py-20 text-center">
-        <div className="w-12 h-12 rounded-xl bg-[#FFF8E7] border-2 border-black flex items-center justify-center mb-4">
-          <Link2 size={20} />
+      <NBCard
+        color="white"
+        shadow="sm"
+        className="flex flex-col items-center justify-center py-20 text-center"
+      >
+        <div className="w-11 h-11 rounded-xl bg-[#FFF8E7] border border-[#111111] flex items-center justify-center mb-4">
+          <Link2 size={18} />
         </div>
-        <p className="text-black font-extrabold mb-1">No links yet</p>
-        <p className="text-black/60 text-sm mb-6 font-medium">
+        <p className="text-black font-bold mb-1">No links yet</p>
+        <p className="text-black/60 text-sm mb-6">
           Create your first secure upload link to get started.
         </p>
         <button
@@ -141,13 +145,13 @@ function UserLinks({ links, handleRefresh }: { links: LinkItem[]; handleRefresh:
   return (
     <div>
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-sm font-extrabold text-black">Your Links</h2>
+        <h2 className="text-sm font-bold text-black">Your Links</h2>
         <div className="flex items-center gap-2">
           {selectedIds.size > 0 && (
             <>
               <button
                 onClick={clearSelection}
-                className="flex items-center gap-1 text-xs font-bold text-black/60 hover:text-black transition-colors px-2 py-1 rounded-lg hover:bg-white border-2 border-transparent hover:border-black"
+                className="flex items-center gap-1 text-xs font-semibold text-black/60 hover:text-black transition-colors px-2 py-1 rounded-lg hover:bg-white border border-transparent hover:border-[#111111]"
               >
                 <X size={12} />
                 Clear ({selectedIds.size})
@@ -176,7 +180,7 @@ function UserLinks({ links, handleRefresh }: { links: LinkItem[]; handleRefresh:
           )}
           <button
             onClick={handleRefreshLink}
-            className="flex items-center gap-1.5 text-xs font-bold text-black/60 hover:text-black transition-colors px-2 py-1 rounded-lg hover:bg-white border-2 border-transparent hover:border-black"
+            className="flex items-center gap-1.5 text-xs font-semibold text-black/60 hover:text-black transition-colors px-2 py-1 rounded-lg hover:bg-white border border-transparent hover:border-[#111111]"
           >
             <RefreshCw
               size={12}
@@ -187,10 +191,10 @@ function UserLinks({ links, handleRefresh }: { links: LinkItem[]; handleRefresh:
         </div>
       </div>
 
-      <NBCard color="white" className="overflow-hidden overflow-x-auto">
+      <NBCard color="white" shadow="sm" className="overflow-hidden overflow-x-auto">
         <table className="w-full">
           <thead>
-            <tr className="border-b-[3px] border-black bg-[#FFF8E7]">
+            <tr className="border-b-[1.5px] border-[#111111] bg-[#FFF8E7]/70">
               <th className="px-4 py-3 text-left w-10">
                 <input
                   type="checkbox"
@@ -200,24 +204,24 @@ function UserLinks({ links, handleRefresh }: { links: LinkItem[]; handleRefresh:
                     if (el) el.indeterminate = someSelected;
                   }}
                   onChange={toggleSelectAll}
-                  className="w-4 h-4 accent-[#FFD400] border-2 border-black cursor-pointer"
+                  className="w-4 h-4 accent-[#FFD400] cursor-pointer"
                 />
               </th>
-              <th className="px-4 py-3 text-left text-xs font-extrabold text-black/70 uppercase tracking-wide">
+              <th className="px-4 py-3 text-left text-xs font-semibold text-black/60 uppercase tracking-wide">
                 Link
               </th>
-              <th className="px-4 py-3 text-left text-xs font-extrabold text-black/70 uppercase tracking-wide">
+              <th className="px-4 py-3 text-left text-xs font-semibold text-black/60 uppercase tracking-wide">
                 Uploads
               </th>
-              <th className="px-4 py-3 text-left text-xs font-extrabold text-black/70 uppercase tracking-wide hidden sm:table-cell">
+              <th className="px-4 py-3 text-left text-xs font-semibold text-black/60 uppercase tracking-wide hidden sm:table-cell">
                 Expires
               </th>
-              <th className="px-4 py-3 text-right text-xs font-extrabold text-black/70 uppercase tracking-wide">
+              <th className="px-4 py-3 text-right text-xs font-semibold text-black/60 uppercase tracking-wide">
                 Actions
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y-2 divide-black/10">
+          <tbody className="divide-y divide-black/10">
             {links.map((link: LinkItem) => {
               const secret = secretsMap[link.token];
               const fullLink = `${import.meta.env.VITE_UPLOAD_URL}?token=${link.token}#key=${secret?.key}&iv=${secret?.iv}`;
@@ -323,7 +327,7 @@ function UserLinks({ links, handleRefresh }: { links: LinkItem[]; handleRefresh:
                     <div className="inline-flex items-center gap-1.5">
                       <button
                         onClick={() => setEditTarget(link)}
-                        className="p-1.5 rounded-md border-2 border-black bg-white hover:bg-[#FFF8E7] transition-colors"
+                        className="p-1.5 rounded-md border border-[#111111]/80 bg-white hover:bg-[#FFF8E7] transition-colors"
                         title="Edit link"
                       >
                         <Pencil size={13} className="text-black" />
@@ -331,7 +335,7 @@ function UserLinks({ links, handleRefresh }: { links: LinkItem[]; handleRefresh:
                       <AlertMenu
                         onConfirm={() => handleLinkDelete(link.id)}
                         trigger={
-                          <button className="p-1.5 rounded-md border-2 border-black bg-white hover:bg-red-100 transition-colors">
+                          <button className="p-1.5 rounded-md border border-[#111111]/80 bg-white hover:bg-red-50 transition-colors">
                             <Trash2 size={13} className="text-red-600" />
                           </button>
                         }

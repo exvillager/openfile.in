@@ -38,14 +38,15 @@ export function QrModal({ open, url, title, onClose }: Props) {
     >
       <NBCard
         color="white"
+        shadow="md"
         className="w-full max-w-xs p-5 flex flex-col items-center gap-4"
         onClick={(e: React.MouseEvent) => e.stopPropagation()}
       >
         <div className="w-full flex items-center justify-between">
-          <h3 className="text-sm font-extrabold text-black truncate">{title}</h3>
+          <h3 className="text-sm font-bold text-black truncate">{title}</h3>
           <button
             onClick={onClose}
-            className="p-1 rounded-md border-2 border-black hover:bg-[#FFF8E7]"
+            className="p-1 rounded-md border border-[#111111]/80 hover:bg-[#FFF8E7]"
             aria-label="Close"
           >
             <X size={14} />
@@ -53,7 +54,7 @@ export function QrModal({ open, url, title, onClose }: Props) {
         </div>
 
         {qr ? (
-          <div className="p-3 bg-white border-2 border-black rounded-xl">
+          <div className="p-3 bg-white border border-[#111111] rounded-xl">
             <svg
               viewBox={`0 0 ${qr.size} ${qr.size}`}
               className="w-48 h-48 block"
