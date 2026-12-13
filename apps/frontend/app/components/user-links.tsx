@@ -6,13 +6,27 @@ import AlertMenu from "./alert-menu";
 import { useBulkDeleteLinks, useDeleteLink } from "~/service/api";
 import { getCryptoSecret } from "~/utils/crypto-store";
 import { toast } from "sonner";
-import { Copy, ExternalLink, RefreshCw, Link2, Plus, Trash2, X } from "lucide-react";
+import {
+  Copy,
+  ExternalLink,
+  Pencil,
+  QrCode,
+  RefreshCw,
+  Link2,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
 import { NBCard, nbButtonClass } from "./ui/neobrutal";
+import { QrModal } from "./qr-modal";
+import { EditLinkModal } from "./edit-link-modal";
 
 function UserLinks({ links, handleRefresh }: { links: LinkItem[]; handleRefresh: () => void }) {
   const [spinning, setSpinning] = useState<boolean>(false);
   const [secretsMap, setSecretsMap] = useState<Record<string, { key: string; iv: string }>>({});
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [qrTarget, setQrTarget] = useState<{ url: string | null; title: string } | null>(null);
+  const [editTarget, setEditTarget] = useState<LinkItem | null>(null);
 
   const navigate = useNavigate();
 
@@ -241,6 +255,18 @@ function UserLinks({ links, handleRefresh }: { links: LinkItem[]; handleRefresh:
                       </button>
                       <div className="flex items-center gap-1 flex-shrink-0">
                         <button
+                          onClick={() =>
+                            setQrTarget({
+                              url: secret?.key && secret?.iv ? fullLink : null,
+                              title: link.name || `Link #${link.id.slice(0, 8)}`,
+                            })
+                          }
+                          className="p-1 rounded text-black/50 hover:text-black transition-colors"
+                          title="QR code"
+                        >
+                          <QrCode size={12} />
+                        </button>
+                        <button
                           onClick={() => handleCopyLink(fullLink)}
                           className="p-1 rounded text-black/50 hover:text-black transition-colors"
                           title="Copy link"
@@ -294,14 +320,23 @@ function UserLinks({ links, handleRefresh }: { links: LinkItem[]; handleRefresh:
                   </td>
 
                   <td className="px-4 py-3.5 text-right">
-                    <AlertMenu
-                      onConfirm={() => handleLinkDelete(link.id)}
-                      trigger={
-                        <button className="p-1.5 rounded-md border-2 border-black bg-white hover:bg-red-100 transition-colors">
-                          <Trash2 size={13} className="text-red-600" />
-                        </button>
-                      }
-                    />
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        onClick={() => setEditTarget(link)}
+                        className="p-1.5 rounded-md border-2 border-black bg-white hover:bg-[#FFF8E7] transition-colors"
+                        title="Edit link"
+                      >
+                        <Pencil size={13} className="text-black" />
+                      </button>
+                      <AlertMenu
+                        onConfirm={() => handleLinkDelete(link.id)}
+                        trigger={
+                          <button className="p-1.5 rounded-md border-2 border-black bg-white hover:bg-red-100 transition-colors">
+                            <Trash2 size={13} className="text-red-600" />
+                          </button>
+                        }
+                      />
+                    </div>
                   </td>
                 </tr>
               );
@@ -309,6 +344,20 @@ function UserLinks({ links, handleRefresh }: { links: LinkItem[]; handleRefresh:
           </tbody>
         </table>
       </NBCard>
+
+      <QrModal
+        open={!!qrTarget}
+        url={qrTarget?.url ?? null}
+        title={qrTarget?.title ?? "Upload Link"}
+        onClose={() => setQrTarget(null)}
+      />
+
+      <EditLinkModal
+        open={!!editTarget}
+        link={editTarget}
+        onClose={() => setEditTarget(null)}
+        onSaved={handleRefresh}
+      />
     </div>
   );
 }

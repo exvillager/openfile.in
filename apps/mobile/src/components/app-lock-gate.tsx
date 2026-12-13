@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Modal, StatusBar, View } from "react-native";
+import * as LocalAuthentication from "expo-local-authentication";
 import { useAuth } from "@/src/zustand/user-store";
 import { useLockStore } from "@/src/zustand/lock-store";
 import { LockApiError, refreshLockStatus, verifyPin } from "@/src/api/lock-api";
@@ -25,21 +26,60 @@ function useHydrated() {
 }
 
 /**
- * Full-screen PIN lock shown on app open/resume when the user enabled it (server-side flag).
- * The PIN is checked by the server. Every cold start asks (the unlock window is memory-only);
- * after unlocking, switching away and back within 5 minutes doesn't ask again (the window is
- * extended each time the app goes to the background).
+ * Full-screen PIN/biometric lock shown on app open/resume when enabled (server-side flag).
+ * The PIN is checked by the server; biometrics (if enabled by user) unlock locally via OS prompt.
  */
 export default function AppLockGate() {
   const user = useAuth((s) => s.user);
   const shouldLock = useLockStore((s) => s.shouldLock);
+  const biometricsEnabled = useLockStore((s) => s.biometricsEnabled);
   const unlockedUntil = useLockStore((s) => s.unlockedUntil);
   const hydrated = useHydrated();
   const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [biometricAvailable, setBiometricAvailable] = useState(false);
+  const promptedRef = useRef(false);
 
   const locked = !!user && shouldLock && now > unlockedUntil;
+
+  useEffect(() => {
+    if (!biometricsEnabled) {
+      setBiometricAvailable(false);
+      return;
+    }
+    Promise.all([LocalAuthentication.hasHardwareAsync(), LocalAuthentication.isEnrolledAsync()])
+      .then(([hasHw, enrolled]) => setBiometricAvailable(hasHw && enrolled))
+      .catch(() => setBiometricAvailable(false));
+  }, [biometricsEnabled]);
+
+  const tryBiometric = useCallback(async () => {
+    try {
+      const res = await LocalAuthentication.authenticateAsync({
+        promptMessage: "Unlock OpenFile",
+        cancelLabel: "Use PIN",
+        disableDeviceFallback: true,
+      });
+      if (res.success) {
+        useLockStore.getState().markUnlocked();
+        setError(null);
+        setNow(Date.now());
+      }
+    } catch {
+      // Fall back to PIN entry.
+    }
+  }, []);
+
+  // Auto-prompt biometrics once per lock presentation.
+  useEffect(() => {
+    if (hydrated && locked && biometricAvailable && !promptedRef.current) {
+      promptedRef.current = true;
+      tryBiometric();
+    }
+    if (!locked) {
+      promptedRef.current = false;
+    }
+  }, [hydrated, locked, biometricAvailable, tryBiometric]);
 
   // Re-evaluate on resume; extend the unlock window when leaving while unlocked.
   useEffect(() => {
@@ -48,8 +88,13 @@ export default function AppLockGate() {
       if (state === "active") {
         setNow(t);
         if (useAuth.getState().user) refreshLockStatus().catch(() => {});
-      } else if (t <= useLockStore.getState().unlockedUntil) {
-        useLockStore.getState().markUnlocked();
+      } else {
+        const st = useLockStore.getState();
+        if (t <= st.unlockedUntil) {
+          st.markUnlocked();
+        } else {
+          st.clearHiddenUnlock();
+        }
       }
     });
     return () => sub.remove();
@@ -89,6 +134,7 @@ export default function AppLockGate() {
             error={error}
             busy={busy}
             onSubmit={handleSubmit}
+            onBiometric={biometricAvailable ? tryBiometric : undefined}
           />
         )}
       </View>

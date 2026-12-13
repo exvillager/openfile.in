@@ -199,18 +199,25 @@ export function useUploadS3Mutation() {
   });
 }
 
+export type WebFileSort = "newest" | "oldest" | "name" | "size";
+export type WebFileFilterQuery = "HIDE" | "STAR" | "VISIBLE";
+
 const fetchUserFiles = async (
   linkId: string,
   token: string,
   page: number,
   limit: number,
-  filter?: "HIDE" | "VISIBLE",
+  filter?: WebFileFilterQuery,
+  sort?: WebFileSort,
+  q?: string,
 ) => {
   const params = new URLSearchParams({
     page: String(page),
     limit: String(limit),
   });
   if (filter) params.set("filter", filter);
+  if (sort && sort !== "newest") params.set("sort", sort);
+  if (q) params.set("q", q);
   const res = await apiFetch(`${backendUrl}/api/v1/file/${linkId}/${token}/files?${params}`, {
     method: "GET",
   });
@@ -227,11 +234,13 @@ export function useUserFilesQuery(
   token: string,
   page: number,
   limit: number,
-  filter?: "HIDE" | "VISIBLE",
+  filter?: WebFileFilterQuery,
+  sort: WebFileSort = "newest",
+  q: string = "",
 ) {
   return useQuery({
-    queryKey: ["user-files", linkId, token, page, limit, filter ?? "all"],
-    queryFn: () => fetchUserFiles(linkId, token, page, limit, filter),
+    queryKey: ["user-files", linkId, token, page, limit, filter ?? "all", sort, q],
+    queryFn: () => fetchUserFiles(linkId, token, page, limit, filter, sort, q),
     enabled: !!linkId && !!token,
   });
 }
@@ -409,7 +418,7 @@ const updateFileFilter = async ({
 }: {
   linkId: string;
   fileId: string;
-  filter: "HIDE" | null;
+  filter: "HIDE" | "STAR" | null;
 }) => {
   const res = await axiosInstance.put(`/api/v1/file/${linkId}/files/${fileId}/filter`, {
     filter,
@@ -430,7 +439,7 @@ const bulkUpdateFileFilter = async ({
 }: {
   linkId: string;
   fileIds: string[];
-  filter: "HIDE" | null;
+  filter: "HIDE" | "STAR" | null;
 }) => {
   const chunks: string[][] = [];
   for (let i = 0; i < fileIds.length; i += 100) {
@@ -449,6 +458,51 @@ const bulkUpdateFileFilter = async ({
 export function useBulkUpdateFileFilter() {
   return useMutation({
     mutationFn: bulkUpdateFileFilter,
+  });
+}
+
+const bulkDeleteFiles = async ({ linkId, fileIds }: { linkId: string; fileIds: string[] }) => {
+  const chunks: string[][] = [];
+  for (let i = 0; i < fileIds.length; i += 100) {
+    chunks.push(fileIds.slice(i, i + 100));
+  }
+  await Promise.all(
+    chunks.map((chunk) =>
+      axiosInstance.post(`/api/v1/file/${linkId}/files/bulk-delete`, {
+        fileIds: chunk,
+      }),
+    ),
+  );
+};
+
+export function useBulkDeleteFiles() {
+  return useMutation({
+    mutationFn: bulkDeleteFiles,
+  });
+}
+
+const updateLink = async ({
+  linkId,
+  name,
+  expiresAt,
+  maxUploads,
+}: {
+  linkId: string;
+  name?: string;
+  expiresAt?: string;
+  maxUploads?: number;
+}) => {
+  const res = await axiosInstance.put(`/api/v1/link/${linkId}`, {
+    name,
+    expiresAt,
+    maxUploads,
+  });
+  return res.data;
+};
+
+export function useUpdateLink() {
+  return useMutation({
+    mutationFn: updateLink,
   });
 }
 

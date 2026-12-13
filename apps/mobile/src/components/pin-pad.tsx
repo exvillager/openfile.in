@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ActivityIndicator, Text, TouchableOpacity, View } from "react-native";
-import { AntDesign } from "@expo/vector-icons";
+import { AntDesign, Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { COLORS } from "@/src/constant";
 
@@ -15,10 +15,19 @@ interface Props {
   /** Called with a 4-6 digit PIN when the user taps the check key (or enters 6 digits). */
   onSubmit: (pin: string) => void | Promise<void>;
   onCancel?: () => void;
+  onBiometric?: () => void;
 }
 
 /** Numeric PIN pad (4-6 digits). Clears itself after each submit. */
-export default function PinPad({ title, subtitle, error, busy, onSubmit, onCancel }: Props) {
+export default function PinPad({
+  title,
+  subtitle,
+  error,
+  busy,
+  onSubmit,
+  onCancel,
+  onBiometric,
+}: Props) {
   const [pin, setPin] = useState("");
 
   function submit(value: string) {
@@ -97,13 +106,26 @@ export default function PinPad({ title, subtitle, error, busy, onSubmit, onCance
         })}
       </View>
 
-      {onCancel ? (
-        <TouchableOpacity onPress={onCancel} hitSlop={8}>
-          <Text className="text-zinc-400 text-sm">Cancel</Text>
-        </TouchableOpacity>
-      ) : (
-        <View style={{ height: 20 }} />
-      )}
+      <View className="items-center" style={{ gap: 12 }}>
+        {onBiometric && (
+          <TouchableOpacity
+            onPress={onBiometric}
+            disabled={busy}
+            className="flex-row items-center px-4 py-2 rounded-full bg-zinc-900 border border-zinc-800"
+            style={{ gap: 8 }}
+          >
+            <Ionicons name="finger-print" size={18} color={COLORS.brand} />
+            <Text className="text-zinc-300 text-sm">Use biometrics</Text>
+          </TouchableOpacity>
+        )}
+        {onCancel ? (
+          <TouchableOpacity onPress={onCancel} hitSlop={8}>
+            <Text className="text-zinc-400 text-sm">Cancel</Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={{ height: 20 }} />
+        )}
+      </View>
     </View>
   );
 }

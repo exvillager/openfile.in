@@ -190,6 +190,26 @@ export class FileRepositoryDrizzle implements IFileRepo {
     return deletedFile;
   }
 
+  async findFilesByIdsAndLink(fileIds: string[], linkId: string, userId: string) {
+    if (fileIds.length === 0) return [];
+    return this.client
+      .select({ id: files.id, url: files.url })
+      .from(files)
+      .where(
+        and(inArray(files.id, fileIds), eq(files.uploadLinkId, linkId), eq(files.userId, userId)),
+      );
+  }
+
+  async bulk_delete_files_from_link(fileIds: string[], linkId: string, userId: string) {
+    if (fileIds.length === 0) return [];
+    return this.client
+      .delete(files)
+      .where(
+        and(inArray(files.id, fileIds), eq(files.uploadLinkId, linkId), eq(files.userId, userId)),
+      )
+      .returning({ id: files.id, url: files.url });
+  }
+
   async updateFileFilter(fileId: string, linkId: string, userId: string, filter: FileFilterValue) {
     const [updatedFile] = await this.client
       .update(files)

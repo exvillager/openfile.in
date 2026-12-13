@@ -6,10 +6,12 @@ interface Props {
   visible: boolean;
   fileName: string;
   isHidden: boolean;
+  isStarred: boolean;
   /** null while checking whether a decrypted copy is on the device. */
   isSaved: boolean | null;
   onClose: () => void;
   onToggleHidden: () => void;
+  onToggleStar: () => void;
   onClearSaved: () => void;
   onDelete: () => void;
 }
@@ -29,13 +31,23 @@ export default function FileCardMenu({
   visible,
   fileName,
   isHidden,
+  isStarred,
   isSaved,
   onClose,
   onToggleHidden,
+  onToggleStar,
   onClearSaved,
   onDelete,
 }: Props) {
   const items: Item[] = [
+    {
+      key: "star",
+      label: isStarred ? "Unstar" : "Star",
+      hint: isStarred ? "Remove from Starred" : "Add to Starred files",
+      icon: isStarred ? "star" : "star",
+      color: isStarred ? "#fbbf24" : COLORS.iconSubtle,
+      onPress: onToggleStar,
+    },
     {
       key: "hide",
       label: isHidden ? "Unhide" : "Hide",

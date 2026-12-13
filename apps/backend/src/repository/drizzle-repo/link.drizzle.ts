@@ -142,6 +142,32 @@ export class LinkRepositoryDrizzle implements ILinkRepo {
     return result ?? null;
   }
 
+  async findLinkDetailsByIdAndUser(linkId: string, userId: string) {
+    const result = await this.client.query.links.findFirst({
+      where: and(eq(links.id, linkId), eq(links.userId, userId)),
+    });
+    return result ?? null;
+  }
+
+  async updateLink(
+    linkId: string,
+    userId: string,
+    data: { name?: string; expiresAt?: Date; maxUploads?: number },
+  ) {
+    const [updated] = await this.client
+      .update(links)
+      .set({
+        ...(data.name !== undefined ? { name: data.name } : {}),
+        ...(data.expiresAt !== undefined ? { expiresAt: data.expiresAt } : {}),
+        ...(data.maxUploads !== undefined ? { maxUploads: data.maxUploads } : {}),
+        updatedAt: new Date(),
+      })
+      .where(and(eq(links.id, linkId), eq(links.userId, userId)))
+      .returning();
+
+    return updated ?? null;
+  }
+
   async findLinkByToken(token: string) {
     const result = await this.client.select().from(links).where(eq(links.token, token)).limit(1);
 
@@ -194,6 +220,8 @@ export class LinkRepositoryDrizzle implements ILinkRepo {
     }
     if (opts.filter === "HIDE") {
       conditions.push(eq(files.filter, "HIDE"));
+    } else if (opts.filter === "STAR") {
+      conditions.push(eq(files.filter, "STAR"));
     } else if (opts.filter === "VISIBLE") {
       conditions.push(or(isNull(files.filter), ne(files.filter, "HIDE"))!);
     }
@@ -223,6 +251,7 @@ export class LinkRepositoryDrizzle implements ILinkRepo {
       this.client
         .select({
           hidden: sql<number>`COALESCE(SUM(CASE WHEN ${files.filter} = 'HIDE' THEN 1 ELSE 0 END), 0)`,
+          starred: sql<number>`COALESCE(SUM(CASE WHEN ${files.filter} = 'STAR' THEN 1 ELSE 0 END), 0)`,
           visible: sql<number>`COALESCE(SUM(CASE WHEN ${files.filter} IS NULL OR ${files.filter} <> 'HIDE' THEN 1 ELSE 0 END), 0)`,
         })
         .from(files)
@@ -232,6 +261,7 @@ export class LinkRepositoryDrizzle implements ILinkRepo {
     const counts = {
       visible: Number(countRows[0]?.visible ?? 0),
       hidden: Number(countRows[0]?.hidden ?? 0),
+      starred: Number(countRows[0]?.starred ?? 0),
     };
     return { ...link, files: fileList, counts };
   }

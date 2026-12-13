@@ -47,6 +47,18 @@ export const createLinkSchema = z.object({
 
 export type CreateLinkBody = z.infer<typeof createLinkSchema>;
 
+export const updateLinkSchema = z
+  .object({
+    name: z.string().max(255, "Name is too long").optional(),
+    expiresAt: z.string().datetime().optional(),
+    maxUploads: z.number().int().min(1).optional(),
+  })
+  .refine((d) => d.name !== undefined || d.expiresAt !== undefined || d.maxUploads !== undefined, {
+    message: "Provide at least one field to update",
+  });
+
+export type UpdateLinkBody = z.infer<typeof updateLinkSchema>;
+
 export const bulkDeleteLinkSchema = z.object({
   ids: z.array(z.string().min(1)).min(1, "Provide at least one link id").max(100),
 });
@@ -96,12 +108,16 @@ export const notifyUploadSchema = z.object({
 export const uuidSchema = z.string().uuid("Invalid ID format");
 
 export const updateFileFilterSchema = z.object({
-  filter: z.enum(["HIDE"]).nullable(),
+  filter: z.enum(["HIDE", "STAR"]).nullable(),
 });
 
 export const bulkUpdateFileFilterSchema = z.object({
   fileIds: z.array(uuidSchema).min(1, "Provide at least one file id").max(100),
-  filter: z.enum(["HIDE"]).nullable(),
+  filter: z.enum(["HIDE", "STAR"]).nullable(),
+});
+
+export const bulkDeleteFileSchema = z.object({
+  fileIds: z.array(uuidSchema).min(1, "Provide at least one file id").max(100),
 });
 
 // export const downloadPreSignedRequestSchema = z.object({

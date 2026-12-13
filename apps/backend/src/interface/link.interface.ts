@@ -1,7 +1,7 @@
 import { files, links } from "../db";
 import { ApiError } from "../utils/apiError";
 import ApiResponse from "../utils/apiRespone";
-import { CreateLinkBody } from "../zod/schema";
+import { CreateLinkBody, UpdateLinkBody } from "../zod/schema";
 import { UserWithPlan } from "./user.interface";
 
 export type Link = typeof links.$inferSelect;
@@ -9,7 +9,7 @@ type FileRow = typeof files.$inferSelect;
 
 export const FILE_SORTS = ["newest", "oldest", "name", "size"] as const;
 export type FileSort = (typeof FILE_SORTS)[number];
-export const FILE_LIST_FILTERS = ["HIDE", "VISIBLE"] as const;
+export const FILE_LIST_FILTERS = ["HIDE", "STAR", "VISIBLE"] as const;
 export type FileListFilter = (typeof FILE_LIST_FILTERS)[number];
 /** File-list ordering, visibility filter, and name search; all optional. */
 export interface FileListOptions {
@@ -21,6 +21,7 @@ export interface FileListOptions {
 export interface FileFilterCounts {
   visible: number;
   hidden: number;
+  starred: number;
 }
 
 export interface ILinkRepo {
@@ -35,6 +36,14 @@ export interface ILinkRepo {
       url: string;
     }[];
   } | null>;
+
+  findLinkDetailsByIdAndUser(linkId: string, userId: string): Promise<Link | null>;
+
+  updateLink(
+    linkId: string,
+    userId: string,
+    data: { name?: string; expiresAt?: Date; maxUploads?: number },
+  ): Promise<Link | null>;
 
   findLinkByTokenAndUserId(
     token: string,
@@ -212,6 +221,12 @@ export interface ILinkService {
   deleteLink(link: any, userId: string): Promise<ApiResponse | ApiError>;
 
   bulkDeleteLinks(ids: string[], userId: string): Promise<ApiResponse | ApiError>;
+
+  updateLink(
+    linkId: string,
+    user: UserWithPlan,
+    body: UpdateLinkBody,
+  ): Promise<ApiResponse | ApiError>;
 
   getLinksCount(userId: string): Promise<ApiResponse | ApiError>;
 }
