@@ -42,6 +42,12 @@ function makeService(opts: { hasLink?: boolean; updatedFile?: FileRow | null }) 
   const fileRepo = {
     updateFileFilter: async (_f: string, _l: string, _u: string, filter: "HIDE" | null) =>
       opts.updatedFile === undefined ? makeFile({ filter }) : opts.updatedFile,
+    bulkUpdateFileFilter: async (
+      fileIds: string[],
+      _l: string,
+      _u: string,
+      filter: "HIDE" | null,
+    ) => fileIds.map((id) => ({ id, filter })),
   } as unknown as IFileRepo;
 
   return new FileService(fileRepo, {} as IStorage, linkRepo, {} as IDeleteFileRepo);
@@ -69,6 +75,21 @@ describe("FileService.updateFileFilter", () => {
   it("throws 404 when file is missing or not confirmed", async () => {
     const svc = makeService({ updatedFile: null });
     const err = await svc.updateFileFilter("link-1", "file-1", "user-1", "HIDE").catch((e) => e);
+    expect(err.statusCode).toBe(404);
+  });
+});
+
+describe("FileService.bulkUpdateFileFilter", () => {
+  it("updates multiple files to HIDE or null", async () => {
+    const svc = makeService({});
+    const res = await svc.bulkUpdateFileFilter("link-1", ["f-1", "f-2"], "user-1", "HIDE");
+    expect(res.statusCode).toBe(200);
+    expect(res.data).toEqual({ updatedIds: ["f-1", "f-2"], filter: "HIDE" });
+  });
+
+  it("throws 404 when link is missing or unauthorized", async () => {
+    const svc = makeService({ hasLink: false });
+    const err = await svc.bulkUpdateFileFilter("link-1", ["f-1"], "user-1", "HIDE").catch((e) => e);
     expect(err.statusCode).toBe(404);
   });
 });

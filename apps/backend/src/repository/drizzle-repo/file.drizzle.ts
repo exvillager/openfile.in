@@ -210,6 +210,33 @@ export class FileRepositoryDrizzle implements IFileRepo {
     return updatedFile ?? null;
   }
 
+  async bulkUpdateFileFilter(
+    fileIds: string[],
+    linkId: string,
+    userId: string,
+    filter: FileFilterValue,
+  ) {
+    if (fileIds.length === 0) return [];
+
+    const updatedFiles = await this.client
+      .update(files)
+      .set({
+        filter,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          inArray(files.id, fileIds),
+          eq(files.uploadLinkId, linkId),
+          eq(files.userId, userId),
+          eq(files.status, "CONFIRMED"),
+        ),
+      )
+      .returning({ id: files.id, filter: files.filter });
+
+    return updatedFiles;
+  }
+
   async find_expired_pending_files(limit: number) {
     const result = await this.client.query.files.findMany({
       where: and(eq(files.status, "PENDING"), lt(files.expiresAt, new Date())),

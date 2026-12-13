@@ -93,7 +93,14 @@ export const notifyUploadSchema = z.object({
   name: z.string().optional(),
 });
 
+export const uuidSchema = z.string().uuid("Invalid ID format");
+
 export const updateFileFilterSchema = z.object({
+  filter: z.enum(["HIDE"]).nullable(),
+});
+
+export const bulkUpdateFileFilterSchema = z.object({
+  fileIds: z.array(uuidSchema).min(1, "Provide at least one file id").max(100),
   filter: z.enum(["HIDE"]).nullable(),
 });
 

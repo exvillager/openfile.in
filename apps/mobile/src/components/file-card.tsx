@@ -24,7 +24,7 @@ import { useThumbnail } from "@/src/utils/use-thumbnail";
 import FileCardActions from "./file-card-actions";
 import FileCardMenu from "./file-card-menu";
 import { formatProgress, useDecryptProgress } from "@/src/utils/use-decrypt-progress";
-import { Entypo, Ionicons } from "@expo/vector-icons";
+import { AntDesign, Entypo, Ionicons } from "@expo/vector-icons";
 import { useDeleteFile } from "../api/api";
 import { COLORS } from "@/src/constant";
 
@@ -39,6 +39,9 @@ interface Props {
   /** Hidden files are listed only under the "Hidden" filter. */
   isHidden: boolean;
   onToggleHidden: () => void;
+  selectionMode?: boolean;
+  selected?: boolean;
+  onToggleSelect?: () => void;
 }
 
 export default function FileCard({
@@ -50,6 +53,9 @@ export default function FileCard({
   onOpen,
   isHidden,
   onToggleHidden,
+  selectionMode = false,
+  selected = false,
+  onToggleSelect,
 }: Props) {
   const [isProcessing, setIsProcessing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -135,15 +141,21 @@ export default function FileCard({
   return (
     // Long-press anywhere on the card opens the same menu as the ⋮ button.
     <Pressable
-      onLongPress={handleLongPress}
+      onPress={selectionMode ? onToggleSelect : undefined}
+      onLongPress={selectionMode ? onToggleSelect : handleLongPress}
       delayLongPress={350}
-      className="bg-zinc-900 rounded-xl overflow-hidden"
+      className={`bg-zinc-900 rounded-xl overflow-hidden border ${
+        selectionMode && selected ? "border-indigo-500" : "border-transparent"
+      }`}
       style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
     >
       <View className="p-4" style={{ gap: 12 }}>
         <View className="flex-row items-center" style={{ gap: 12 }}>
           {thumb ? (
-            <TouchableOpacity onPress={handleOpen} activeOpacity={0.8}>
+            <TouchableOpacity
+              onPress={selectionMode ? onToggleSelect : handleOpen}
+              activeOpacity={0.8}
+            >
               <Image source={{ uri: thumb }} className="w-12 h-12 rounded-xl bg-zinc-800" />
               {kind === "video" && (
                 <View className="absolute inset-0 items-center justify-center">
@@ -166,7 +178,15 @@ export default function FileCard({
             </Text>
             <Text className="text-zinc-500 text-xs mt-0.5">{formatBytes(file.size)}</Text>
           </View>
-          {isDeleting ? (
+          {selectionMode ? (
+            <View
+              className={`w-6 h-6 rounded-full items-center justify-center border ${
+                selected ? "bg-indigo-600 border-indigo-500" : "border-zinc-600 bg-zinc-800"
+              }`}
+            >
+              {selected && <AntDesign name="check" size={12} color="#fff" />}
+            </View>
+          ) : isDeleting ? (
             <ActivityIndicator size="small" color="red" />
           ) : (
             <TouchableOpacity onPress={openMenu} hitSlop={10}>
@@ -175,13 +195,15 @@ export default function FileCard({
           )}
         </View>
 
-        <FileCardActions
-          canPreview={canPreview}
-          isProcessing={isProcessing}
-          onPreview={handleOpen}
-          onDownload={handleDownload}
-          progressLabel={formatProgress(progress)}
-        />
+        {!selectionMode && (
+          <FileCardActions
+            canPreview={canPreview}
+            isProcessing={isProcessing}
+            onPreview={handleOpen}
+            onDownload={handleDownload}
+            progressLabel={formatProgress(progress)}
+          />
+        )}
       </View>
 
       <FileCardMenu

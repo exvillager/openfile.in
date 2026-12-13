@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, lt, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { FileListOptions, ILinkRepo } from "@/interface/link.interface";
 import { files, links, users } from "@/db/schema";
@@ -192,6 +192,11 @@ export class LinkRepositoryDrizzle implements ILinkRepo {
       const term = opts.q.replace(/[\\%_]/g, "\\$&");
       conditions.push(ilike(files.name, `%${term}%`));
     }
+    if (opts.filter === "HIDE") {
+      conditions.push(eq(files.filter, "HIDE"));
+    } else if (opts.filter === "VISIBLE") {
+      conditions.push(or(isNull(files.filter), ne(files.filter, "HIDE"))!);
+    }
     // id breaks ties so pages don't overlap or skip rows.
     const orderBy = {
       newest: [desc(files.createdAt), desc(files.id)],
@@ -200,21 +205,35 @@ export class LinkRepositoryDrizzle implements ILinkRepo {
       size: [desc(files.size), desc(files.id)],
     }[opts.sort ?? "newest"];
 
-    const fileList = await this.client.query.files.findMany({
-      where: and(...conditions),
-      columns: {
-        id: true,
-        name: true,
-        url: true,
-        size: true,
-        filter: true,
-        createdAt: true,
-      },
-      offset: skip,
-      limit: limit,
-      orderBy,
-    });
-    return { ...link, files: fileList };
+    const [fileList, countRows] = await Promise.all([
+      this.client.query.files.findMany({
+        where: and(...conditions),
+        columns: {
+          id: true,
+          name: true,
+          url: true,
+          size: true,
+          filter: true,
+          createdAt: true,
+        },
+        offset: skip,
+        limit: limit,
+        orderBy,
+      }),
+      this.client
+        .select({
+          hidden: sql<number>`COALESCE(SUM(CASE WHEN ${files.filter} = 'HIDE' THEN 1 ELSE 0 END), 0)`,
+          visible: sql<number>`COALESCE(SUM(CASE WHEN ${files.filter} IS NULL OR ${files.filter} <> 'HIDE' THEN 1 ELSE 0 END), 0)`,
+        })
+        .from(files)
+        .where(and(eq(files.uploadLinkId, linkId), eq(files.status, "CONFIRMED"))),
+    ]);
+
+    const counts = {
+      visible: Number(countRows[0]?.visible ?? 0),
+      hidden: Number(countRows[0]?.hidden ?? 0),
+    };
+    return { ...link, files: fileList, counts };
   }
 
   async findUserLinks(userId: string, query: string, skip: number, limit: number) {

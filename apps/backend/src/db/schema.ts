@@ -92,6 +92,7 @@ export const files = pgTable(
   (table) => [
     // Drives the sweep for abandoned uploads.
     index("File_status_expiresAt_idx").on(table.status, table.expiresAt),
+    index("File_uploadLinkId_status_filter_idx").on(table.uploadLinkId, table.status, table.filter),
   ],
 );
 
