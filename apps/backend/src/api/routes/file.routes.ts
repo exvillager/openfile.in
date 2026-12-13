@@ -27,6 +27,11 @@ diesel_file_router
     dieselMiddleware.fetchUser,
     diesel_file_controller.updateFileFilter,
   )
+  .post(
+    "/:id/files/bulk-delete",
+    dieselMiddleware.fetchUser,
+    diesel_file_controller.bulkDeleteFilesFromLink,
+  )
   .delete(
     "/:id/files/:file_id",
     dieselMiddleware.fetchUser,

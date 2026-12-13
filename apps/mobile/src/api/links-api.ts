@@ -20,7 +20,7 @@ export interface Link {
   isActive: boolean;
 }
 
-export type FileFilterValue = "HIDE" | null;
+export type FileFilterValue = "HIDE" | "STAR" | null;
 
 export interface FileItem {
   id: string;
@@ -335,6 +335,67 @@ export function useBulkUpdateFileFilter(linkId: string, token: string) {
     onError: (_err, _vars, ctx) => rollbackSnapshots(queryClient, ctx?.snapshots),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["files", linkId, token] });
+    },
+  });
+}
+
+const bulkDeleteFiles = async ({ linkId, fileIds }: { linkId: string; fileIds: string[] }) => {
+  const chunks: string[][] = [];
+  for (let i = 0; i < fileIds.length; i += 100) {
+    chunks.push(fileIds.slice(i, i + 100));
+  }
+  await Promise.all(
+    chunks.map(async (chunk) => {
+      const res = await fetch(`${API_URL}/api/v1/file/${linkId}/files/bulk-delete`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ fileIds: chunk }),
+      });
+      checkUnauthorized(res);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || "Failed to delete files");
+    }),
+  );
+};
+
+export function useBulkDeleteFiles(linkId: string, token: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (fileIds: string[]) => bulkDeleteFiles({ linkId, fileIds }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["files", linkId, token] });
+      queryClient.invalidateQueries({ queryKey: ["storage-used"] });
+    },
+  });
+}
+
+export interface UpdateLinkPayload {
+  linkId: string;
+  name?: string;
+  expiresAt?: string;
+  maxUploads?: number;
+}
+
+const updateLink = async ({ linkId, ...body }: UpdateLinkPayload) => {
+  const res = await fetch(`${API_URL}/api/v1/link/${linkId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify(body),
+  });
+  checkUnauthorized(res);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.error || "Failed to update link");
+  return data;
+};
+
+export function useUpdateLink() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: updateLink,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["links"] });
     },
   });
 }

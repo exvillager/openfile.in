@@ -1,12 +1,32 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams, useNavigate } from "react-router";
-import { useBulkUpdateFileFilter, useUserFilesQuery } from "~/service/api";
+import {
+  useBulkDeleteFiles,
+  useBulkUpdateFileFilter,
+  useUserFilesQuery,
+  type WebFileFilterQuery,
+  type WebFileSort,
+} from "~/service/api";
 import type { FileItem } from "types/types";
 import { FileCard } from "~/components/file-card";
+import AlertMenu from "~/components/alert-menu";
 import Spinner from "~/components/spinner";
 import { toast } from "sonner";
-import { ArrowLeft, Key, AlertTriangle, Files, Eye, EyeOff, X } from "lucide-react";
+import {
+  ArrowLeft,
+  Key,
+  AlertTriangle,
+  Files,
+  Eye,
+  EyeOff,
+  Star,
+  Trash2,
+  Search,
+  X,
+} from "lucide-react";
 import { NBCard, nbButtonClass, nbInputClass } from "~/components/ui/neobrutal";
+
+type FilterTab = "all" | "star" | "hidden";
 
 function LinkPage() {
   const [searchParams] = useSearchParams();
@@ -18,12 +38,25 @@ function LinkPage() {
   const [iv, setIv] = useState("");
   const [inputValue, setInputValue] = useState("");
   const [showKeyIvInput, setShowKeyIvInput] = useState(false);
-  const [filter, setFilter] = useState<"all" | "hidden">("all");
+
+  const [filter, setFilter] = useState<FilterTab>("all");
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [sort, setSort] = useState<WebFileSort>("newest");
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
   const limit = 50;
-  const serverFilter = filter === "hidden" ? "HIDE" : "VISIBLE";
+  const serverFilter: WebFileFilterQuery =
+    filter === "hidden" ? "HIDE" : filter === "star" ? "STAR" : "VISIBLE";
 
   const { data, isError, error, isLoading, refetch } = useUserFilesQuery(
     id ?? "",
@@ -31,12 +64,18 @@ function LinkPage() {
     page,
     limit,
     serverFilter,
+    sort,
+    debouncedSearch,
   );
   const { mutateAsync: bulkUpdateFilter, isPending: isBulkUpdating } = useBulkUpdateFileFilter();
+  const { mutateAsync: bulkDeleteFiles, isPending: isBulkDeleting } = useBulkDeleteFiles();
+
   const files: FileItem[] = useMemo(() => data?.data ?? [], [data?.data]);
   const visibleCount: number = data?.counts?.visible ?? (filter === "all" ? files.length : 0);
+  const starredCount: number = data?.counts?.starred ?? (filter === "star" ? files.length : 0);
   const hiddenCount: number = data?.counts?.hidden ?? (filter === "hidden" ? files.length : 0);
-  const totalForTab = filter === "hidden" ? hiddenCount : visibleCount;
+  const totalForTab =
+    filter === "hidden" ? hiddenCount : filter === "star" ? starredCount : visibleCount;
   const totalPages = Math.max(1, Math.ceil(totalForTab / limit));
 
   const activeSelectedIds = useMemo(() => {
@@ -44,7 +83,7 @@ function LinkPage() {
     return new Set(Array.from(selectedIds).filter((fid) => present.has(fid)));
   }, [files, selectedIds]);
 
-  const switchFilter = (next: "all" | "hidden") => {
+  const switchFilter = (next: FilterTab) => {
     setFilter(next);
     setPage(1);
     setSelectedIds(new Set());
@@ -60,17 +99,19 @@ function LinkPage() {
   };
 
   const allSelected = files.length > 0 && activeSelectedIds.size === files.length;
+  const bulkBusy = isBulkUpdating || isBulkDeleting;
 
-  const handleBulkFilter = async () => {
+  const handleBulkFilter = async (nextFilter: "HIDE" | "STAR" | null) => {
     const fileIds = Array.from(activeSelectedIds);
     if (fileIds.length === 0) return;
-    const nextFilter = filter === "hidden" ? null : "HIDE";
     try {
       await bulkUpdateFilter({ linkId: id ?? "", fileIds, filter: nextFilter });
       toast.success(
         nextFilter === "HIDE"
           ? `${fileIds.length} file${fileIds.length > 1 ? "s" : ""} hidden`
-          : `${fileIds.length} file${fileIds.length > 1 ? "s" : ""} unhidden`,
+          : nextFilter === "STAR"
+            ? `${fileIds.length} file${fileIds.length > 1 ? "s" : ""} starred`
+            : `${fileIds.length} file${fileIds.length > 1 ? "s" : ""} updated`,
       );
       setSelectedIds(new Set());
       if (files.length === fileIds.length && page > 1) {
@@ -81,6 +122,24 @@ function LinkPage() {
     } catch (e) {
       console.error("Bulk filter update failed:", e);
       toast.error("Failed to update selected files.");
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    const fileIds = Array.from(activeSelectedIds);
+    if (fileIds.length === 0) return;
+    try {
+      await bulkDeleteFiles({ linkId: id ?? "", fileIds });
+      toast.success(`${fileIds.length} file${fileIds.length > 1 ? "s" : ""} deleted`);
+      setSelectedIds(new Set());
+      if (files.length === fileIds.length && page > 1) {
+        setPage((p) => Math.max(1, p - 1));
+      } else {
+        refetch();
+      }
+    } catch (e) {
+      console.error("Bulk delete files failed:", e);
+      toast.error("Failed to delete selected files.");
     }
   };
 
@@ -123,10 +182,12 @@ function LinkPage() {
       } else {
         toast.error("Key or IV missing in input");
       }
-    } catch (e) {
+    } catch {
       toast.error("Invalid JSON format. Please ensure the input is valid.");
     }
   };
+
+  const hasAnyFiles = visibleCount > 0 || hiddenCount > 0;
 
   return (
     <div className="max-w-6xl mx-auto min-h-screen text-black px-4 py-6">
@@ -189,8 +250,47 @@ function LinkPage() {
         </NBCard>
       )}
 
+      {/* Search + Sort row */}
+      {hasAnyFiles && (
+        <div className="flex flex-col sm:flex-row gap-3 mb-4">
+          <div className="relative flex-1">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-black/50" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search files by name…"
+              className={`pl-9 pr-8 ${nbInputClass}`}
+            />
+            {search && (
+              <button
+                onClick={() => setSearch("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-black/50 hover:text-black"
+                aria-label="Clear search"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+          <select
+            value={sort}
+            onChange={(e) => {
+              setSort(e.target.value as WebFileSort);
+              setPage(1);
+            }}
+            aria-label="Sort files"
+            className={`${nbInputClass} sm:w-48 bg-white font-bold`}
+          >
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="name">Name (A–Z)</option>
+            <option value="size">Largest first</option>
+          </select>
+        </div>
+      )}
+
       {/* Filter tabs + bulk selection bar */}
-      {(visibleCount > 0 || hiddenCount > 0) && (
+      {hasAnyFiles && (
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div className="flex items-center gap-2">
             <button
@@ -201,6 +301,17 @@ function LinkPage() {
               })}
             >
               All ({visibleCount})
+            </button>
+            <button
+              onClick={() => switchFilter("star")}
+              className={nbButtonClass({
+                color: filter === "star" ? "yellow" : "white",
+                size: "sm",
+                className: "gap-1.5",
+              })}
+            >
+              <Star size={13} className="text-amber-500 fill-amber-400" />
+              Starred ({starredCount})
             </button>
             <button
               onClick={() => switchFilter("hidden")}
@@ -214,7 +325,7 @@ function LinkPage() {
           </div>
 
           {files.length > 0 && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={() =>
                   setSelectedIds(allSelected ? new Set() : new Set(files.map((f) => f.id)))
@@ -225,9 +336,25 @@ function LinkPage() {
               </button>
               {activeSelectedIds.size > 0 && (
                 <>
+                  {filter !== "hidden" && (
+                    <button
+                      onClick={() => handleBulkFilter(filter === "star" ? null : "STAR")}
+                      disabled={bulkBusy}
+                      className={nbButtonClass({
+                        color: "white",
+                        size: "sm",
+                        className: "gap-1.5",
+                      })}
+                    >
+                      <Star size={13} className="text-amber-500 fill-amber-400" />
+                      {filter === "star"
+                        ? `Unstar (${activeSelectedIds.size})`
+                        : `Star (${activeSelectedIds.size})`}
+                    </button>
+                  )}
                   <button
-                    onClick={handleBulkFilter}
-                    disabled={isBulkUpdating}
+                    onClick={() => handleBulkFilter(filter === "hidden" ? null : "HIDE")}
+                    disabled={bulkBusy}
                     className={nbButtonClass({ color: "yellow", size: "sm", className: "gap-1.5" })}
                   >
                     {filter === "hidden" ? <Eye size={13} /> : <EyeOff size={13} />}
@@ -235,6 +362,26 @@ function LinkPage() {
                       ? `Unhide (${activeSelectedIds.size})`
                       : `Hide (${activeSelectedIds.size})`}
                   </button>
+                  <AlertMenu
+                    title="Delete selected files"
+                    description={`Are you sure you want to delete ${activeSelectedIds.size} file${
+                      activeSelectedIds.size > 1 ? "s" : ""
+                    }? This cannot be undone.`}
+                    onConfirm={handleBulkDelete}
+                    trigger={
+                      <button
+                        disabled={bulkBusy}
+                        className={nbButtonClass({
+                          color: "pink",
+                          size: "sm",
+                          className: "gap-1.5",
+                        })}
+                      >
+                        <Trash2 size={13} />
+                        Delete ({activeSelectedIds.size})
+                      </button>
+                    }
+                  />
                   <button
                     onClick={() => setSelectedIds(new Set())}
                     className={nbButtonClass({ color: "white", size: "sm" })}
@@ -301,18 +448,26 @@ function LinkPage() {
             <Files size={22} />
           </div>
           <p className="text-black font-extrabold mb-1">
-            {visibleCount === 0 && hiddenCount === 0
-              ? "No files uploaded yet"
-              : filter === "hidden"
-                ? "No hidden files"
-                : "All files are hidden"}
+            {debouncedSearch
+              ? `No files match "${debouncedSearch}"`
+              : !hasAnyFiles
+                ? "No files uploaded yet"
+                : filter === "hidden"
+                  ? "No hidden files"
+                  : filter === "star"
+                    ? "No starred files"
+                    : "All files are hidden"}
           </p>
           <p className="text-black/60 text-sm font-medium">
-            {visibleCount === 0 && hiddenCount === 0
-              ? "Share the upload link to receive encrypted files."
-              : filter === "hidden"
-                ? "Files you hide will show up here."
-                : "Switch to the Hidden tab to view hidden files."}
+            {debouncedSearch
+              ? "Try a different search term or filter."
+              : !hasAnyFiles
+                ? "Share the upload link to receive encrypted files."
+                : filter === "hidden"
+                  ? "Files you hide will show up here."
+                  : filter === "star"
+                    ? "Star files from their menu to quick-access them here."
+                    : "Switch to the Hidden tab to view hidden files."}
           </p>
         </NBCard>
       )}

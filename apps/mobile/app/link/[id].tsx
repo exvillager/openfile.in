@@ -1,21 +1,37 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { View, Text, FlatList, TouchableOpacity, Alert, ActivityIndicator } from "react-native";
+import {
+  View,
+  Text,
+  FlatList,
+  TouchableOpacity,
+  Alert,
+  ActivityIndicator,
+  Modal,
+  AppState,
+} from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { AntDesign } from "@expo/vector-icons";
+import * as LocalAuthentication from "expo-local-authentication";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   bulkUpdateFileFilter,
+  useBulkDeleteFiles,
   useBulkUpdateFileFilter,
   useUpdateFileFilter,
   useUserFilesQuery,
+  type FileFilterValue,
   type FileItem,
   type FileSort,
 } from "@/src/api/links-api";
+import { LockApiError, verifyPin } from "@/src/api/lock-api";
+import { useLockStore } from "@/src/zustand/lock-store";
 import FileSearchSort from "@/src/components/file-search-sort";
 import FileCard from "@/src/components/file-card";
 import FilesListHeader from "@/src/components/files-list-header";
 import FileFilterChips, { type FileFilter } from "@/src/components/file-filter-chips";
 import MediaViewer from "@/src/components/media-viewer";
+import PinPad from "@/src/components/pin-pad";
+import { removeDecrypted } from "@/src/utils/crypto";
 import { getFileKind } from "@/src/utils/file-utils";
 import { loadLinkKey, saveLinkKey } from "@/src/utils/link-keys";
 import { getItem, removeItem } from "@/src/utils/storage";
@@ -47,11 +63,45 @@ export default function LinkDetailScreen() {
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const migratedRef = useRef<string | null>(null);
+
+  // Hidden-tab lock state
+  const hasPin = useLockStore((s) => s.hasPin);
+  const lockHiddenTab = useLockStore((s) => s.lockHiddenTab);
+  const biometricsEnabled = useLockStore((s) => s.biometricsEnabled);
+  const [hiddenPromptOpen, setHiddenPromptOpen] = useState(false);
+  const [hiddenPinError, setHiddenPinError] = useState<string | null>(null);
+  const [hiddenPinBusy, setHiddenPinBusy] = useState(false);
+  const [biometricAvailable, setBiometricAvailable] = useState(false);
+
   const { mutate: setFileFilter } = useUpdateFileFilter(id, token);
   const { mutate: bulkSetFileFilter, isPending: isBulkUpdating } = useBulkUpdateFileFilter(
     id,
     token,
   );
+  const { mutateAsync: bulkDeleteFiles, isPending: isBulkDeleting } = useBulkDeleteFiles(id, token);
+
+  useEffect(() => {
+    if (!biometricsEnabled) {
+      setBiometricAvailable(false);
+      return;
+    }
+    Promise.all([LocalAuthentication.hasHardwareAsync(), LocalAuthentication.isEnrolledAsync()])
+      .then(([hasHw, enrolled]) => setBiometricAvailable(hasHw && enrolled))
+      .catch(() => setBiometricAvailable(false));
+  }, [biometricsEnabled]);
+
+  // If the app goes to background and the hidden unlock expires, leave the Hidden tab.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active" && filter === "hidden") {
+        const st = useLockStore.getState();
+        if (st.hasPin && st.lockHiddenTab && Date.now() > st.hiddenUnlockedUntil) {
+          setFilter("all");
+        }
+      }
+    });
+    return () => sub.remove();
+  }, [filter]);
 
   // One-time migration of legacy local-only `hidden:<linkId>` marks to the backend.
   useEffect(() => {
@@ -71,7 +121,6 @@ export default function LinkDetailScreen() {
         queryClient.invalidateQueries({ queryKey: ["files", id, token] });
       })
       .catch(() => {
-        // Leave local key intact so it retries on next open if offline.
         migratedRef.current = null;
       });
   }, [id, token, queryClient]);
@@ -84,9 +133,16 @@ export default function LinkDetailScreen() {
     }
     return set;
   }, [files]);
-  const toggleHidden = useCallback(
-    (fileId: string) => {
-      const nextFilter = hidden.has(fileId) ? null : "HIDE";
+  const starred = useMemo(() => {
+    const set = new Set<string>();
+    for (const f of files) {
+      if (f.filter === "STAR") set.add(f.id);
+    }
+    return set;
+  }, [files]);
+
+  const applySingleFilter = useCallback(
+    (fileId: string, nextFilter: FileFilterValue) => {
       setFileFilter(
         { fileId, filter: nextFilter },
         {
@@ -96,32 +152,51 @@ export default function LinkDetailScreen() {
         },
       );
     },
-    [hidden, setFileFilter],
+    [setFileFilter],
   );
-  // Hidden files live only under the "Hidden" filter; all other filters (and counts) skip them.
+
+  const toggleHidden = useCallback(
+    (fileId: string) => applySingleFilter(fileId, hidden.has(fileId) ? null : "HIDE"),
+    [applySingleFilter, hidden],
+  );
+
+  const toggleStar = useCallback(
+    (fileId: string) => applySingleFilter(fileId, starred.has(fileId) ? null : "STAR"),
+    [applySingleFilter, starred],
+  );
+
+  // Hidden files live only under the "Hidden" filter; starred files appear in both Starred and normal tabs.
   const counts = useMemo(() => {
-    const c: Record<FileFilter, number> = { all: 0, image: 0, video: 0, other: 0, hidden: 0 };
+    const c: Record<FileFilter, number> = {
+      all: 0,
+      star: 0,
+      image: 0,
+      video: 0,
+      other: 0,
+      hidden: 0,
+    };
     for (const f of files) {
       if (hidden.has(f.id)) {
         c.hidden++;
       } else {
         c.all++;
         c[getFileKind(f.name)]++;
+        if (starred.has(f.id)) c.star++;
       }
     }
     return c;
-  }, [files, hidden]);
+  }, [files, hidden, starred]);
+
   const inFilter = useCallback(
-    (f: FileItem) =>
-      filter === "hidden"
-        ? hidden.has(f.id)
-        : !hidden.has(f.id) && (filter === "all" || getFileKind(f.name) === filter),
-    [filter, hidden],
+    (f: FileItem) => {
+      if (filter === "hidden") return hidden.has(f.id);
+      if (filter === "star") return starred.has(f.id);
+      return !hidden.has(f.id) && (filter === "all" || getFileKind(f.name) === filter);
+    },
+    [filter, hidden, starred],
   );
   const visibleFiles = useMemo(() => files.filter(inFilter), [files, inFilter]);
 
-  // If the current page only contained files from another filter (e.g. 50 hidden files on page 1),
-  // automatically load the next page so the selected tab doesn't appear empty.
   useEffect(() => {
     if (
       visibleFiles.length === 0 &&
@@ -141,10 +216,58 @@ export default function LinkDetailScreen() {
     fetchNextPage,
   ]);
 
-  // Clear selection when switching tabs or search terms so hidden/visible actions never mix.
   useEffect(() => {
     setSelectedIds(new Set());
   }, [filter, debouncedSearch]);
+
+  const tryUnlockHiddenWithBiometrics = useCallback(async () => {
+    try {
+      const res = await LocalAuthentication.authenticateAsync({
+        promptMessage: "Unlock Hidden files",
+        cancelLabel: "Use PIN",
+        disableDeviceFallback: true,
+      });
+      if (res.success) {
+        useLockStore.getState().markHiddenUnlocked();
+        setHiddenPromptOpen(false);
+        setHiddenPinError(null);
+        setFilter("hidden");
+      }
+    } catch {
+      // User can enter PIN.
+    }
+  }, []);
+
+  function handleSelectFilterChip(next: FileFilter) {
+    if (next === "hidden") {
+      const st = useLockStore.getState();
+      if (hasPin && lockHiddenTab && Date.now() > st.hiddenUnlockedUntil) {
+        setHiddenPinError(null);
+        setHiddenPromptOpen(true);
+        if (biometricAvailable) {
+          tryUnlockHiddenWithBiometrics();
+        }
+        return;
+      }
+    }
+    setFilter(next);
+  }
+
+  async function handleHiddenPinSubmit(pin: string) {
+    setHiddenPinBusy(true);
+    setHiddenPinError(null);
+    try {
+      await verifyPin(pin);
+      useLockStore.getState().markHiddenUnlocked();
+      setHiddenPromptOpen(false);
+      setFilter("hidden");
+    } catch (e) {
+      if (e instanceof LockApiError) setHiddenPinError(e.status === 403 ? "Wrong PIN" : e.message);
+      else setHiddenPinError("Can't reach the server. Check your connection.");
+    } finally {
+      setHiddenPinBusy(false);
+    }
+  }
 
   const toggleSelect = useCallback((fileId: string) => {
     setSelectedIds((prev) => {
@@ -160,10 +283,9 @@ export default function LinkDetailScreen() {
     setSelectedIds(new Set());
   }
 
-  function handleBulkFilter() {
+  function handleBulkFilter(nextFilter: FileFilterValue) {
     const fileIds = [...selectedIds];
     if (fileIds.length === 0) return;
-    const nextFilter = filter === "hidden" ? null : "HIDE";
     exitSelectionMode();
     bulkSetFileFilter(
       { fileIds, filter: nextFilter },
@@ -174,8 +296,33 @@ export default function LinkDetailScreen() {
       },
     );
   }
-  // The viewer steps through the previewable files of the current filter, in list order. The file
-  // being viewed stays in even if it's hidden/unhidden from the viewer, until the user moves on.
+
+  function handleBulkDelete() {
+    const fileIds = [...selectedIds];
+    if (fileIds.length === 0) return;
+    Alert.alert(
+      "Delete files",
+      `Are you sure you want to delete ${fileIds.length} file${fileIds.length > 1 ? "s" : ""}? This cannot be undone.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            exitSelectionMode();
+            try {
+              await bulkDeleteFiles(fileIds);
+              await Promise.allSettled(fileIds.map((fid) => removeDecrypted(fid)));
+            } catch (e) {
+              Alert.alert("Delete Error", e instanceof Error ? e.message : String(e));
+            }
+          },
+        },
+      ],
+    );
+  }
+
+  // The viewer steps through the previewable files of the current filter, in list order.
   const mediaFiles = useMemo(
     () =>
       files.filter(
@@ -201,7 +348,6 @@ export default function LinkDetailScreen() {
       if (parsed.key && parsed.iv) {
         setKey(parsed.key);
         setIv(parsed.iv);
-        // Remember it for this link so it doesn't have to be pasted again.
         if (token) saveLinkKey(token, { key: parsed.key, iv: parsed.iv }).catch(() => {});
         setShowKeyInput(false);
         setKeyInputValue("");
@@ -216,6 +362,8 @@ export default function LinkDetailScreen() {
   function handleRefresh() {
     queryClient.resetQueries({ queryKey: ["files", id, token] });
   }
+
+  const bulkDisabled = selectedIds.size === 0 || isBulkUpdating || isBulkDeleting;
 
   return (
     <ScreenView>
@@ -256,7 +404,7 @@ export default function LinkDetailScreen() {
 
       <FlatList
         data={visibleFiles}
-        extraData={{ hidden, selectionMode, selectedIds }}
+        extraData={{ hidden, starred, selectionMode, selectedIds }}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ padding: 20, paddingBottom: selectionMode ? 96 : 20 }}
         onRefresh={handleRefresh}
@@ -284,7 +432,7 @@ export default function LinkDetailScreen() {
                   sort={sort}
                   onSortChange={setSort}
                 />
-                <FileFilterChips value={filter} counts={counts} onChange={setFilter} />
+                <FileFilterChips value={filter} counts={counts} onChange={handleSelectFilterChip} />
               </>
             }
           />
@@ -298,7 +446,9 @@ export default function LinkDetailScreen() {
             iv={iv}
             onOpen={() => setViewerFileId(item.id)}
             isHidden={hidden.has(item.id)}
+            isStarred={starred.has(item.id)}
             onToggleHidden={() => toggleHidden(item.id)}
+            onToggleStar={() => toggleStar(item.id)}
             selectionMode={selectionMode}
             selected={selectedIds.has(item.id)}
             onToggleSelect={() => toggleSelect(item.id)}
@@ -317,7 +467,9 @@ export default function LinkDetailScreen() {
                     ? "No files uploaded yet"
                     : filter === "hidden"
                       ? "No hidden files"
-                      : "No files match this filter"}
+                      : filter === "star"
+                        ? "No starred files"
+                        : "No files match this filter"}
               </Text>
               {!files.length && !debouncedSearch && (
                 <Text className="text-zinc-600 text-sm mt-1">
@@ -337,7 +489,7 @@ export default function LinkDetailScreen() {
       />
 
       {selectionMode && (
-        <View className="flex-row items-center justify-between px-5 py-3 bg-zinc-900 border-t border-zinc-800">
+        <View className="flex-row items-center justify-between px-4 py-3 bg-zinc-900 border-t border-zinc-800">
           <TouchableOpacity
             onPress={() =>
               setSelectedIds(
@@ -347,22 +499,48 @@ export default function LinkDetailScreen() {
               )
             }
           >
-            <Text className="text-zinc-300 text-sm font-medium">
+            <Text className="text-zinc-300 text-xs font-medium">
               {selectedIds.size === visibleFiles.length && visibleFiles.length > 0
                 ? "Clear all"
-                : `Select all (${visibleFiles.length})`}
+                : `All (${visibleFiles.length})`}
             </Text>
           </TouchableOpacity>
-          <TouchableOpacity
-            disabled={selectedIds.size === 0 || isBulkUpdating}
-            onPress={handleBulkFilter}
-            className="bg-indigo-600 px-4 py-2 rounded-lg"
-            style={{ opacity: selectedIds.size === 0 || isBulkUpdating ? 0.4 : 1 }}
-          >
-            <Text className="text-white text-sm font-semibold">
-              {filter === "hidden" ? `Unhide (${selectedIds.size})` : `Hide (${selectedIds.size})`}
-            </Text>
-          </TouchableOpacity>
+          <View className="flex-row items-center" style={{ gap: 8 }}>
+            {filter !== "hidden" && (
+              <TouchableOpacity
+                disabled={bulkDisabled}
+                onPress={() => handleBulkFilter(filter === "star" ? null : "STAR")}
+                className="bg-amber-500/20 border border-amber-500/40 px-3 py-2 rounded-lg"
+                style={{ opacity: bulkDisabled ? 0.4 : 1 }}
+              >
+                <Text className="text-amber-300 text-xs font-semibold">
+                  {filter === "star"
+                    ? `Unstar (${selectedIds.size})`
+                    : `Star (${selectedIds.size})`}
+                </Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity
+              disabled={bulkDisabled}
+              onPress={() => handleBulkFilter(filter === "hidden" ? null : "HIDE")}
+              className="bg-indigo-600 px-3 py-2 rounded-lg"
+              style={{ opacity: bulkDisabled ? 0.4 : 1 }}
+            >
+              <Text className="text-white text-xs font-semibold">
+                {filter === "hidden"
+                  ? `Unhide (${selectedIds.size})`
+                  : `Hide (${selectedIds.size})`}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              disabled={bulkDisabled}
+              onPress={handleBulkDelete}
+              className="bg-red-600 px-3 py-2 rounded-lg"
+              style={{ opacity: bulkDisabled ? 0.4 : 1 }}
+            >
+              <Text className="text-white text-xs font-semibold">Delete ({selectedIds.size})</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       )}
 
@@ -376,12 +554,32 @@ export default function LinkDetailScreen() {
           onIndexChange={(i) => setViewerFileId(mediaFiles[i]?.id ?? null)}
           onClose={() => setViewerFileId(null)}
           hiddenIds={hidden}
+          starredIds={starred}
           onToggleHidden={toggleHidden}
+          onToggleStar={toggleStar}
           onNearEnd={() => {
             if (hasNextPage && !isFetchingNextPage) fetchNextPage();
           }}
         />
       )}
+
+      <Modal
+        visible={hiddenPromptOpen}
+        animationType="slide"
+        onRequestClose={() => setHiddenPromptOpen(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: COLORS.background }}>
+          <PinPad
+            title="Unlock Hidden Files"
+            subtitle="Enter your PIN to view hidden files"
+            error={hiddenPinError}
+            busy={hiddenPinBusy}
+            onSubmit={handleHiddenPinSubmit}
+            onCancel={() => setHiddenPromptOpen(false)}
+            onBiometric={biometricAvailable ? tryUnlockHiddenWithBiometrics : undefined}
+          />
+        </View>
+      </Modal>
     </ScreenView>
   );
 }

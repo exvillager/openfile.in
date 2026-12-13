@@ -53,6 +53,7 @@
       ],
       "expo-font",
       "expo-web-browser",
+      "expo-local-authentication",
       [
         "expo-video",
         {

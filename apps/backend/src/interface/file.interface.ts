@@ -4,7 +4,7 @@ import { Link } from "./link.interface";
 
 export type FileRow = typeof files.$inferSelect;
 
-export const FILE_FILTERS = ["HIDE"] as const;
+export const FILE_FILTERS = ["HIDE", "STAR"] as const;
 export type FileFilterValue = (typeof FILE_FILTERS)[number] | null;
 
 export type NotifyUploadParams = { link: Link; s3Key: string; fileSize: number; name?: string };
@@ -50,6 +50,11 @@ export interface IFileService {
   delete_a_file_from_a_link(
     link_id: string,
     file_id: string,
+    user_id: string,
+  ): Promise<ApiResponse>;
+  bulk_delete_files_from_a_link(
+    link_id: string,
+    file_ids: string[],
     user_id: string,
   ): Promise<ApiResponse>;
   updateFileFilter(
@@ -101,6 +106,18 @@ export interface IFileRepo {
   get_file_by_id_and_userid(file_id: string, user_id: string): Promise<FileRow | undefined>;
 
   delete_file_from_link(file_id: string, link_id: string, user_id: string): Promise<FileRow | null>;
+
+  findFilesByIdsAndLink(
+    fileIds: string[],
+    linkId: string,
+    userId: string,
+  ): Promise<{ id: string; url: string }[]>;
+
+  bulk_delete_files_from_link(
+    fileIds: string[],
+    linkId: string,
+    userId: string,
+  ): Promise<{ id: string; url: string }[]>;
 
   updateFileFilter(
     fileId: string,

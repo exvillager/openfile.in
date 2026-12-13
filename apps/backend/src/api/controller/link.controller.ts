@@ -1,7 +1,12 @@
 import { ContextType } from "diesel-core";
 import { ILinkService, Link } from "../../interface/link.interface";
 import { handleErrorResponse } from "../../utils/handle-error";
-import { bulkDeleteLinkSchema, createLinkSchema } from "../../zod/schema";
+import {
+  bulkDeleteLinkSchema,
+  createLinkSchema,
+  updateLinkSchema,
+  uuidSchema,
+} from "../../zod/schema";
 import { UserWithPlan } from "../../interface/user.interface";
 import { mustGet } from "../../utils/mustGet";
 
@@ -94,6 +99,28 @@ export default class DieselLinkController {
       return c.json(apiResponse.data, apiResponse.statusCode);
     } catch (error) {
       console.error("Error bulk deleting links:", error);
+      return handleErrorResponse(c, error);
+    }
+  };
+
+  updateLink = async (c: ContextType) => {
+    try {
+      const user = mustGet<UserWithPlan>(c, "user");
+      const linkId = c.params.id;
+      if (!uuidSchema.safeParse(linkId).success) {
+        return c.json({ error: "Invalid link ID" }, 400);
+      }
+
+      const body = await c.body;
+      const parsed = updateLinkSchema.safeParse(body);
+      if (!parsed.success) {
+        return c.json({ error: parsed.error.issues[0].message }, 400);
+      }
+
+      const apiResponse: any = await this.linkService.updateLink(linkId, user, parsed.data);
+      return c.json(apiResponse, apiResponse.statusCode);
+    } catch (error) {
+      console.error("Error updating link:", error);
       return handleErrorResponse(c, error);
     }
   };

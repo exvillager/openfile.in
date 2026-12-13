@@ -8,7 +8,7 @@ import { IDeleteFileRepo } from "../interface/delete-file.interface";
 import { RedisCache } from "./cache.service";
 import { UserWithPlan } from "../interface/user.interface";
 import { invalidateUserCache } from "../utils/user-cache";
-import { CreateLinkBody } from "../zod/schema";
+import { CreateLinkBody, UpdateLinkBody } from "../zod/schema";
 
 export const planLimits = {
   free: { maxLinks: 5, maxUploadsPerLink: 2, fileExpiration: 1 },
@@ -187,6 +187,63 @@ export default class LinkService implements ILinkService {
   };
 
   //
+  updateLink = async (linkId: string, user: UserWithPlan, body: UpdateLinkBody) => {
+    const existing = await this.linkRepository.findLinkDetailsByIdAndUser(linkId, user.id);
+    if (!existing) {
+      throw new ApiError("Link not found", 404);
+    }
+
+    const planName = (user.subscription?.planName as keyof typeof planLimits) || "free";
+    const limits: PlanLimits = planLimits[planName] ?? planLimits.free;
+    const now = new Date();
+
+    let nextMaxUploads: number | undefined;
+    if (body.maxUploads !== undefined) {
+      if (body.maxUploads > limits.maxUploadsPerLink) {
+        throw new ApiError(`You can only upload ${limits.maxUploadsPerLink} files per link.`, 400);
+      }
+      if (body.maxUploads < existing.uploadCount) {
+        throw new ApiError(
+          `Max uploads cannot be less than current upload count (${existing.uploadCount}).`,
+          400,
+        );
+      }
+      nextMaxUploads = body.maxUploads;
+    }
+
+    let nextExpiresAt: Date | undefined;
+    if (body.expiresAt !== undefined) {
+      const requested = new Date(body.expiresAt);
+      if (isNaN(requested.getTime()) || requested.getTime() <= now.getTime()) {
+        throw new ApiError("Expiration must be in the future.", 400);
+      }
+      const maxExpiration = limits.fileExpiration * ONE_DAY;
+      const clamped = getFinalLinkExpiration(requested, maxExpiration, now);
+      nextExpiresAt = new Date(clamped);
+    }
+
+    const updated = await this.linkRepository.updateLink(linkId, user.id, {
+      name: body.name !== undefined ? body.name.trim() : undefined,
+      expiresAt: nextExpiresAt,
+      maxUploads: nextMaxUploads,
+    });
+    if (!updated) {
+      throw new ApiError("Failed to update link", 500);
+    }
+
+    this.cache.del(`link:${existing.token}`);
+
+    return new ApiResponse(200, "link updated successfully", {
+      id: updated.id,
+      name: updated.name,
+      token: updated.token,
+      maxUploads: updated.maxUploads,
+      uploadCount: updated.uploadCount,
+      expiresAt: updated.expiresAt,
+      createdAt: updated.createdAt,
+    });
+  };
+
   getLinksCount = async (userId: string) => {
     const links = await this.linkRepository.FindUserLinksCount(userId);
     return new ApiResponse(200, "links count fetched successfully", { links });

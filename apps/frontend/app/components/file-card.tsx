@@ -1,4 +1,4 @@
-import { Download, Eye, EyeOff, MoreVertical, Trash2 } from "lucide-react";
+import { Download, Eye, EyeOff, MoreVertical, Star, Trash2 } from "lucide-react";
 import { filesize } from "filesize";
 import type { FileItem } from "types/types";
 import { useEffect, useRef, useState } from "react";
@@ -59,6 +59,7 @@ export function FileCard({
 
   const ext = getFileExt(file.name);
   const isHidden = file.filter === "HIDE";
+  const isStarred = file.filter === "STAR";
 
   const { mutateAsync: deleteFile, isPending: isDeleting } = useDeleteFileFromLink();
   const { mutateAsync: updateFileFilter, isPending: isUpdatingFilter } = useUpdateFileFilter();
@@ -75,6 +76,21 @@ export function FileCard({
     } catch (error) {
       console.error("Failed to update file filter:", error);
       toast.error("Failed to update file visibility.");
+    }
+  };
+
+  const handleToggleStar = async () => {
+    try {
+      await updateFileFilter({
+        linkId,
+        fileId: file.id,
+        filter: isStarred ? null : "STAR",
+      });
+      toast.success(isStarred ? "Removed from Starred" : "Added to Starred");
+      onDeleted();
+    } catch (error) {
+      console.error("Failed to star file:", error);
+      toast.error("Failed to update file star.");
     }
   };
 
@@ -183,9 +199,14 @@ export function FileCard({
           <span className="text-[9px] font-extrabold font-mono text-black">{ext}</span>
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-bold text-black truncate" title={file.name}>
-            {file.name}
-          </p>
+          <div className="flex items-center gap-1.5">
+            <p className="text-sm font-bold text-black truncate" title={file.name}>
+              {file.name}
+            </p>
+            {isStarred && (
+              <Star size={13} className="text-amber-500 fill-amber-400 flex-shrink-0" />
+            )}
+          </div>
           <p className="text-xs text-black/60 mt-0.5 font-medium">{filesize(file.size)}</p>
         </div>
 
@@ -208,6 +229,19 @@ export function FileCard({
               shadow="sm"
               className="absolute right-0 top-full mt-1 w-36 z-10 overflow-hidden"
             >
+              <button
+                onClick={() => {
+                  setMenuOpen(false);
+                  handleToggleStar();
+                }}
+                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-bold text-black hover:bg-[#FFF8E7] transition-colors border-b border-black/10"
+              >
+                <Star
+                  size={13}
+                  className={isStarred ? "text-amber-500 fill-amber-400" : "text-black"}
+                />
+                {isStarred ? "Unstar" : "Star"}
+              </button>
               <button
                 onClick={() => {
                   setMenuOpen(false);

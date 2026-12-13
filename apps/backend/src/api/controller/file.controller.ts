@@ -3,6 +3,7 @@ import { IFileService } from "../../interface/file.interface";
 import { handleErrorResponse } from "../../utils/handle-error";
 import ApiResponse from "../../utils/apiRespone";
 import {
+  bulkDeleteFileSchema,
   bulkUpdateFileFilterSchema,
   notifyUploadSchema,
   updateFileFilterSchema,
@@ -198,6 +199,33 @@ export default class DieselFileController {
       return c.json(apiResponse, apiResponse.statusCode);
     } catch (error) {
       console.error("bulkUpdateFileFilter error:", error);
+      return handleErrorResponse(c, error);
+    }
+  };
+
+  bulkDeleteFilesFromLink = async (c: ContextType) => {
+    try {
+      const user = mustGet<User>(c, "user");
+      const link_id = c.params.id;
+
+      if (!uuidSchema.safeParse(link_id).success) {
+        return c.json({ error: "Missing or invalid parameters" }, 400);
+      }
+
+      const body = await c.body;
+      const parsed = bulkDeleteFileSchema.safeParse(body);
+      if (!parsed.success) {
+        return c.json({ error: parsed.error.issues[0].message }, 400);
+      }
+
+      const apiResponse = await this.fileService.bulk_delete_files_from_a_link(
+        link_id,
+        parsed.data.fileIds,
+        user.id,
+      );
+      return c.json(apiResponse, apiResponse.statusCode);
+    } catch (error) {
+      console.error("bulkDeleteFilesFromLink error:", error);
       return handleErrorResponse(c, error);
     }
   };

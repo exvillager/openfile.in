@@ -196,6 +196,38 @@ export default class FileService implements IFileService {
     return new ApiResponse(200, "File deleted successfully", {});
   };
 
+  bulk_delete_files_from_a_link = async (link_id: string, file_ids: string[], user_id: string) => {
+    const link = await this.link_repository.findLinkByIdAndUser(link_id, user_id);
+    if (!link) {
+      throw new ApiError("Link is expired or doesn't exist.", 404);
+    }
+
+    const uniqueIds = Array.from(new Set(file_ids));
+    const matching = await this.fileRepository.findFilesByIdsAndLink(uniqueIds, link.id, user_id);
+    if (matching.length === 0) {
+      return new ApiResponse(200, "0 file(s) deleted successfully", { deleted: 0, deletedIds: [] });
+    }
+
+    // Create tracking records first so the recovery worker can still clean S3 if a later step fails.
+    await this.deletedFileRepository.createMany(matching, link.id);
+
+    const deleted = await this.fileRepository.bulk_delete_files_from_link(
+      matching.map((f) => f.id),
+      link.id,
+      user_id,
+    );
+
+    if (deleted.length > 0) {
+      await enqueueFileDeletes(link.id, deleted);
+      await Promise.allSettled(deleted.map((f) => redis.del(`signed-url:${f.id}`)));
+    }
+
+    return new ApiResponse(200, `${deleted.length} file(s) deleted successfully`, {
+      deleted: deleted.length,
+      deletedIds: deleted.map((f) => f.id),
+    });
+  };
+
   updateFileFilter = async (
     link_id: string,
     file_id: string,

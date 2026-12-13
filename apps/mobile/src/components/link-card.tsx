@@ -10,6 +10,8 @@ import type { Link } from "@/src/api/links-api";
 import { COLORS, UPLOAD_URL } from "@/src/constant";
 import { loadLinkKey } from "@/src/utils/link-keys";
 import DeleteLinkModal from "./delete-link-modal";
+import EditLinkModal from "./edit-link-modal";
+import QrModal from "./qr-modal";
 
 interface Props {
   link: Link;
@@ -33,6 +35,8 @@ export default function LinkCard({ link }: Props) {
   const { expired, badgeText } = getExpiryInfo(link.expiresAt);
   const [secret, setSecret] = useState<{ key: string; iv: string } | null>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [showQrModal, setShowQrModal] = useState(false);
 
   useEffect(() => {
     loadLinkKey(link.token).then(setSecret);
@@ -88,7 +92,24 @@ export default function LinkCard({ link }: Props) {
             </Text>
           </View>
 
-          <View className="flex-row items-center gap-3">
+          <View className="flex-row items-center gap-2">
+            <TouchableOpacity
+              onPress={() => {
+                if (!fullLink) {
+                  Alert.alert(
+                    "Key not found",
+                    "Encryption key for this link was not found on this device.",
+                  );
+                  return;
+                }
+                setShowQrModal(true);
+              }}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              className="p-1.5 rounded-lg bg-zinc-800"
+            >
+              <AntDesign name="qrcode" size={13} color={COLORS.iconSubtle} />
+            </TouchableOpacity>
+
             <TouchableOpacity
               onPress={handleCopy}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -106,6 +127,14 @@ export default function LinkCard({ link }: Props) {
             </TouchableOpacity>
 
             <TouchableOpacity
+              onPress={() => setShowEditModal(true)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              className="p-1.5 rounded-lg bg-zinc-800"
+            >
+              <AntDesign name="edit" size={13} color={COLORS.iconSubtle} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
               onPress={() => setShowDeleteModal(true)}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               className="p-1.5 rounded-lg bg-zinc-800"
@@ -115,6 +144,15 @@ export default function LinkCard({ link }: Props) {
           </View>
         </View>
       </TouchableOpacity>
+
+      <QrModal
+        visible={showQrModal}
+        url={fullLink}
+        title={linkName}
+        onClose={() => setShowQrModal(false)}
+      />
+
+      <EditLinkModal visible={showEditModal} link={link} onClose={() => setShowEditModal(false)} />
 
       <DeleteLinkModal
         visible={showDeleteModal}

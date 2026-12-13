@@ -38,7 +38,9 @@ interface Props {
   onOpen: () => void;
   /** Hidden files are listed only under the "Hidden" filter. */
   isHidden: boolean;
+  isStarred: boolean;
   onToggleHidden: () => void;
+  onToggleStar: () => void;
   selectionMode?: boolean;
   selected?: boolean;
   onToggleSelect?: () => void;
@@ -52,7 +54,9 @@ export default function FileCard({
   iv,
   onOpen,
   isHidden,
+  isStarred,
   onToggleHidden,
+  onToggleStar,
   selectionMode = false,
   selected = false,
   onToggleSelect,
@@ -173,9 +177,12 @@ export default function FileCard({
             </View>
           )}
           <View className="flex-1">
-            <Text className="text-zinc-100 font-medium text-sm" numberOfLines={1}>
-              {file.name}
-            </Text>
+            <View className="flex-row items-center" style={{ gap: 6 }}>
+              <Text className="text-zinc-100 font-medium text-sm flex-shrink" numberOfLines={1}>
+                {file.name}
+              </Text>
+              {isStarred && <AntDesign name="star" size={12} color="#fbbf24" />}
+            </View>
             <Text className="text-zinc-500 text-xs mt-0.5">{formatBytes(file.size)}</Text>
           </View>
           {selectionMode ? (
@@ -210,9 +217,11 @@ export default function FileCard({
         visible={menuOpen}
         fileName={file.name}
         isHidden={isHidden}
+        isStarred={isStarred}
         isSaved={isSaved}
         onClose={() => setMenuOpen(false)}
         onToggleHidden={onToggleHidden}
+        onToggleStar={onToggleStar}
         onClearSaved={handleClearSaved}
         onDelete={handleDelete}
       />

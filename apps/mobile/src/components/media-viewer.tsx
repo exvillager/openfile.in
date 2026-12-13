@@ -29,7 +29,9 @@ interface Props {
   /** Called when the viewer is near the end of the loaded files, to load the next page. */
   onNearEnd?: () => void;
   hiddenIds?: Set<string>;
+  starredIds?: Set<string>;
   onToggleHidden?: (fileId: string) => void;
+  onToggleStar?: (fileId: string) => void;
 }
 
 type Loaded = { fileId: string; uri: string } | { fileId: string; error: string };
@@ -48,7 +50,9 @@ export default function MediaViewer({
   onClose,
   onNearEnd,
   hiddenIds,
+  starredIds,
   onToggleHidden,
+  onToggleStar,
 }: Props) {
   const file = files[index];
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -299,6 +303,15 @@ export default function MediaViewer({
           {kind === "video" && (
             <TouchableOpacity onPress={() => setMuted((m) => !m)} style={circle} hitSlop={8}>
               <Ionicons name={muted ? "volume-mute" : "volume-high"} size={18} color="#fff" />
+            </TouchableOpacity>
+          )}
+          {onToggleStar && (
+            <TouchableOpacity onPress={() => onToggleStar(file.id)} style={circle} hitSlop={8}>
+              <AntDesign
+                name="star"
+                size={18}
+                color={starredIds?.has(file.id) ? "#fbbf24" : "#fff"}
+              />
             </TouchableOpacity>
           )}
           {onToggleHidden && (
