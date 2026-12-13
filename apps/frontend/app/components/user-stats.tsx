@@ -2,13 +2,12 @@ import React from "react";
 import type { LinkItem } from "types/types";
 import { filesize } from "filesize";
 import { Link2, CheckCircle, Upload, HardDrive } from "lucide-react";
-import { NBCard, NB_COLORS, type NBColor } from "./ui/neobrutal";
+import { NBCard } from "./ui/neobrutal";
 
 interface StatCardProps {
   label: string;
   value: React.ReactNode;
   icon: React.ReactNode;
-  color: NBColor;
 }
 
 function UserStats({
@@ -35,43 +34,34 @@ function UserStats({
       <StatCard
         label="Total Links"
         value={linkCount ?? 0}
-        icon={<Link2 size={15} strokeWidth={2.5} />}
-        color="yellow"
+        icon={<Link2 size={15} strokeWidth={2.25} />}
       />
       <StatCard
         label="Active Links"
         value={activeLinks}
-        icon={<CheckCircle size={15} strokeWidth={2.5} />}
-        color="green"
+        icon={<CheckCircle size={15} strokeWidth={2.25} />}
       />
       <StatCard
         label="Total Uploads"
         value={totalUploads}
-        icon={<Upload size={15} strokeWidth={2.5} />}
-        color="pink"
+        icon={<Upload size={15} strokeWidth={2.25} />}
       />
       <StatCard
         label="Storage Used"
         value={filesize(storageUsed || 0)}
-        icon={<HardDrive size={15} strokeWidth={2.5} />}
-        color="blue"
+        icon={<HardDrive size={15} strokeWidth={2.25} />}
       />
     </div>
   );
 }
 
-const StatCard: React.FC<StatCardProps> = ({ label, value, icon, color }) => (
+const StatCard: React.FC<StatCardProps> = ({ label, value, icon }) => (
   <NBCard color="white" shadow="sm" className="px-4 py-3.5">
-    <div className="flex items-center justify-between mb-3">
-      <p className="text-xs font-extrabold text-black/60 uppercase tracking-wide">{label}</p>
-      <div
-        className="p-1.5 rounded-md border-2 border-black"
-        style={{ backgroundColor: NB_COLORS[color] }}
-      >
-        {icon}
-      </div>
+    <div className="flex items-center justify-between mb-2.5">
+      <p className="text-xs font-semibold text-black/55 tracking-wide">{label}</p>
+      <div className="p-1.5 rounded-md border border-[#111111]/80 bg-[#FFF8E7]">{icon}</div>
     </div>
-    <p className="text-2xl font-extrabold text-black">{value}</p>
+    <p className="text-xl font-bold text-black tracking-tight">{value}</p>
   </NBCard>
 );
 

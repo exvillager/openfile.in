@@ -210,12 +210,11 @@ function LinkPage() {
       </div>
 
       {/* Decrypt warning */}
-      <NBCard color="yellow" className="flex items-start gap-2.5 p-4 mb-6 max-w-3xl">
-        <AlertTriangle size={16} className="flex-shrink-0 mt-0.5" />
-        <p className="text-sm text-black font-medium">
-          When you click <strong className="font-extrabold">Decrypt</strong>, the file is downloaded
-          and decrypted in your browser. This may take time depending on file size. Do not close or
-          refresh the tab during decryption.
+      <NBCard color="yellow" shadow="sm" className="flex items-start gap-2.5 p-3.5 mb-6 max-w-3xl">
+        <AlertTriangle size={15} className="flex-shrink-0 mt-0.5" />
+        <p className="text-xs sm:text-sm text-black font-medium">
+          When you click <strong className="font-bold">Decrypt</strong>, the file is downloaded and
+          decrypted in your browser. Keep this tab open until decryption finishes.
         </p>
       </NBCard>
 
@@ -442,12 +441,13 @@ function LinkPage() {
       ) : (
         <NBCard
           color="white"
-          className="flex flex-col items-center justify-center py-24 text-center"
+          shadow="sm"
+          className="flex flex-col items-center justify-center py-20 text-center"
         >
-          <div className="w-14 h-14 rounded-2xl bg-[#FFF8E7] border-2 border-black flex items-center justify-center mb-4">
-            <Files size={22} />
+          <div className="w-12 h-12 rounded-xl bg-[#FFF8E7] border border-[#111111] flex items-center justify-center mb-4">
+            <Files size={20} />
           </div>
-          <p className="text-black font-extrabold mb-1">
+          <p className="text-black font-bold mb-1">
             {debouncedSearch
               ? `No files match "${debouncedSearch}"`
               : !hasAnyFiles

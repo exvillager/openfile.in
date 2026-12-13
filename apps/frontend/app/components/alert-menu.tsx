@@ -23,7 +23,7 @@ function AlertMenu({
       {trigger !== null && (
         <AlertDialog.Trigger>
           {trigger ?? (
-            <button className="p-1.5 rounded-md border-2 border-black bg-white hover:bg-red-100 transition-colors">
+            <button className="p-1.5 rounded-md border border-[#111111]/80 bg-white hover:bg-red-50 transition-colors">
               <MdDelete color="#dc2626" size={16} />
             </button>
           )}
@@ -33,7 +33,7 @@ function AlertMenu({
         maxWidth="450px"
         className={`!bg-white !text-black !rounded-lg ${nbBorder} ${nbShadowLg}`}
       >
-        <AlertDialog.Title className="!text-black !font-extrabold">{title}</AlertDialog.Title>
+        <AlertDialog.Title className="!text-black !font-bold">{title}</AlertDialog.Title>
         <AlertDialog.Description size="2" className="!text-black/70 !font-medium">
           {description}
         </AlertDialog.Description>

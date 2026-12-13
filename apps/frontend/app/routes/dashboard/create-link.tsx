@@ -105,18 +105,18 @@ export default function CreateLinkPage() {
 
   return (
     <div className="min-h-screen text-black flex flex-col items-center px-4 py-8">
-      <div className="w-full max-w-lg mb-6">
+      <div className="w-full max-w-lg mb-5">
         <div className="flex items-center gap-2 mb-1">
-          <Shield size={16} strokeWidth={2.5} />
-          <h1 className="text-lg font-extrabold text-black">Create Secure Link</h1>
+          <Shield size={15} strokeWidth={2.25} />
+          <h1 className="text-lg font-bold tracking-tight text-black">Create Secure Link</h1>
         </div>
-        <p className="text-black/60 text-sm font-medium">
+        <p className="text-black/60 text-sm">
           Generate an encrypted upload link to privately receive files.
         </p>
       </div>
 
       <div className="w-full max-w-lg space-y-4">
-        <NBCard color="white" className="p-6 space-y-5">
+        <NBCard color="white" shadow="sm" className="p-6 space-y-5">
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
             <div>
               <label className={nbLabelClass}>
@@ -172,7 +172,7 @@ export default function CreateLinkPage() {
             <div className="space-y-2">
               <label className={nbLabelClass}>Options</label>
 
-              <label className="flex items-start gap-3 cursor-pointer group p-3 rounded-lg border-2 border-transparent hover:border-black hover:bg-[#FFF8E7] transition-colors">
+              <label className="flex items-start gap-3 cursor-pointer group p-2.5 rounded-lg border border-transparent hover:border-[#111111]/60 hover:bg-[#FFF8E7]/70 transition-colors">
                 <div className="relative mt-0.5">
                   <input
                     type="checkbox"
@@ -181,22 +181,24 @@ export default function CreateLinkPage() {
                     className="sr-only"
                   />
                   <div
-                    className={`w-5 h-5 rounded-md border-2 border-black transition-colors flex items-center justify-center ${shouldDownloadKey ? "bg-[#FFD400]" : "bg-white"}`}
+                    className={`w-4.5 h-4.5 rounded border-[1.5px] border-[#111111] transition-colors flex items-center justify-center ${shouldDownloadKey ? "bg-[#FFD400]" : "bg-white"}`}
                   >
                     {shouldDownloadKey && (
-                      <Check size={12} className="text-black" strokeWidth={3} />
+                      <Check size={11} className="text-black" strokeWidth={3} />
                     )}
                   </div>
                 </div>
                 <div>
-                  <span className="text-sm text-black font-bold">Download encryption key file</span>
-                  <p className="text-xs text-black/60 mt-0.5 font-medium">
+                  <span className="text-sm text-black font-semibold">
+                    Download encryption key file
+                  </span>
+                  <p className="text-xs text-black/55 mt-0.5">
                     Save the key/IV backup to your device
                   </p>
                 </div>
               </label>
 
-              <label className="flex items-start gap-3 cursor-pointer group p-3 rounded-lg border-2 border-transparent hover:border-black hover:bg-[#FFF8E7] transition-colors">
+              <label className="flex items-start gap-3 cursor-pointer group p-2.5 rounded-lg border border-transparent hover:border-[#111111]/60 hover:bg-[#FFF8E7]/70 transition-colors">
                 <div className="relative mt-0.5">
                   <input
                     type="checkbox"
@@ -205,18 +207,18 @@ export default function CreateLinkPage() {
                     className="sr-only"
                   />
                   <div
-                    className={`w-5 h-5 rounded-md border-2 border-black transition-colors flex items-center justify-center ${shouldExpireLinkAfterFirstUpload ? "bg-[#FFD400]" : "bg-white"}`}
+                    className={`w-4.5 h-4.5 rounded border-[1.5px] border-[#111111] transition-colors flex items-center justify-center ${shouldExpireLinkAfterFirstUpload ? "bg-[#FFD400]" : "bg-white"}`}
                   >
                     {shouldExpireLinkAfterFirstUpload && (
-                      <Check size={12} className="text-black" strokeWidth={3} />
+                      <Check size={11} className="text-black" strokeWidth={3} />
                     )}
                   </div>
                 </div>
                 <div>
-                  <span className="text-sm text-black font-bold">Expire after first upload</span>
-                  <p className="text-xs text-black/60 mt-0.5 font-medium">
-                    Link becomes invalid after one use
-                  </p>
+                  <span className="text-sm text-black font-semibold">
+                    Expire after first upload
+                  </span>
+                  <p className="text-xs text-black/55 mt-0.5">Link becomes invalid after one use</p>
                 </div>
               </label>
             </div>
@@ -239,20 +241,20 @@ export default function CreateLinkPage() {
           </form>
         </NBCard>
 
-        <NBCard color="white" className="p-5">
-          <p className="text-xs font-extrabold text-black/60 uppercase tracking-wide mb-3">
+        <NBCard color="white" shadow="sm" className="p-5">
+          <p className="text-xs font-semibold text-black/55 uppercase tracking-wide mb-3">
             Generated Link
           </p>
 
           {isCreateLinkError && (
-            <p className="text-red-600 text-sm font-bold mb-3">
+            <p className="text-red-600 text-sm font-semibold mb-3">
               {createLinkError instanceof Error ? createLinkError.message : String(createLinkError)}
             </p>
           )}
 
           {uploadUrl ? (
             <div className="space-y-3">
-              <div className="flex items-start gap-3 p-3 rounded-lg bg-[#FFF8E7] border-2 border-black">
+              <div className="flex items-start gap-3 p-3 rounded-lg bg-[#FFF8E7] border border-[#111111]">
                 <a
                   href={uploadUrl}
                   target="_blank"
@@ -263,7 +265,7 @@ export default function CreateLinkPage() {
                 </a>
                 <button
                   onClick={handleCopy}
-                  className="flex-shrink-0 p-1.5 rounded-md bg-white border-2 border-black hover:bg-[#FFD400] transition-colors"
+                  className="flex-shrink-0 p-1.5 rounded-md bg-white border border-[#111111] hover:bg-[#FFD400] transition-colors"
                   title="Copy link"
                 >
                   {copied ? (
@@ -295,11 +297,9 @@ export default function CreateLinkPage() {
               </div>
             </div>
           ) : (
-            <div className="p-6 rounded-lg border-2 border-dashed border-black/30 text-center">
+            <div className="p-6 rounded-lg border border-dashed border-black/25 text-center">
               <Link2 size={18} className="text-black/30 mx-auto mb-2" />
-              <p className="text-black/50 text-sm font-medium">
-                Your generated link will appear here.
-              </p>
+              <p className="text-black/50 text-sm">Your generated link will appear here.</p>
             </div>
           )}
         </NBCard>

@@ -33,7 +33,7 @@ export default function Sidebar() {
         className={`
           flex flex-col justify-between
           fixed top-0 left-0 h-screen w-56 z-40
-          bg-[#FFF8E7] border-r-[3px] border-black
+          bg-[#FFF8E7] border-r border-black/15
           transform transition-transform duration-300 ease-in-out
           ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
           md:relative md:translate-x-0
@@ -43,7 +43,7 @@ export default function Sidebar() {
           <div className="flex items-center justify-between">
             <Link to="/" className="flex items-center gap-2">
               <OpenfileLogo />
-              <span className="text-sm font-extrabold text-black">OpenFile</span>
+              <span className="text-sm font-bold text-black tracking-tight">OpenFile</span>
             </Link>
             <button
               className="md:hidden text-black hover:text-black/60 transition-colors"
@@ -53,7 +53,7 @@ export default function Sidebar() {
             </button>
           </div>
 
-          <nav className="flex flex-col gap-2">
+          <nav className="flex flex-col gap-1.5">
             {Tabs.map((tab) => (
               <NavLink
                 key={tab.name}
@@ -61,10 +61,10 @@ export default function Sidebar() {
                 end={tab.path === "/dashboard"}
                 onClick={() => setSidebarOpen(false)}
                 className={({ isActive }) =>
-                  `flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-bold transition-colors border-2 ${
+                  `flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-semibold transition-colors border-[1.5px] ${
                     isActive
-                      ? "bg-[#FFD400] text-black border-black"
-                      : "text-black/60 border-transparent hover:bg-white hover:text-black hover:border-black"
+                      ? "bg-[#FFD400] text-black border-[#111111] shadow-[1px_1px_0px_0px_#111111]"
+                      : "text-black/60 border-transparent hover:bg-white/70 hover:text-black"
                   }`
                 }
               >
@@ -77,13 +77,13 @@ export default function Sidebar() {
 
         <div className="p-4">
           <div className="mb-2 px-1">
-            <NBBadge color={planName === "pro" ? "yellow" : "blue"} className="text-[11px]">
+            <NBBadge color={planName === "pro" ? "yellow" : "white"} className="text-[11px]">
               {planName === "pro" ? "Pro plan" : "Free plan"}
             </NBBadge>
           </div>
 
           <div
-            className="relative rounded-lg bg-white border-2 border-black hover:bg-[#FFF8E7] transition-colors cursor-pointer p-3"
+            className="relative rounded-lg bg-white border-[1.5px] border-[#111111] shadow-[1px_1px_0px_0px_#111111] hover:bg-[#FFFDF6] transition-colors cursor-pointer p-2.5"
             onClick={() => setDropdownOpen(!dropdownOpen)}
           >
             <button className="flex items-center gap-2.5 w-full">
@@ -93,10 +93,10 @@ export default function Sidebar() {
                   `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.name || "U")}&background=FFD400&color=111111`
                 }
                 alt="avatar"
-                className="w-7 h-7 rounded-full object-cover flex-shrink-0 border-2 border-black"
+                className="w-7 h-7 rounded-full object-cover flex-shrink-0 border border-[#111111]"
                 referrerPolicy="no-referrer"
               />
-              <span className="text-sm text-black font-bold truncate flex-1 text-left">
+              <span className="text-sm text-black font-semibold truncate flex-1 text-left">
                 {user?.name || "User"}
               </span>
               <FiChevronDown

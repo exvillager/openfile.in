@@ -16,7 +16,7 @@ export const isPreviewable = (name: string) => isImage(name) || isVideo(name);
 
 function PreviewPlaceholder({ children, label }: { children: React.ReactNode; label: string }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 h-32 mt-2 mb-2 mx-2 px-4 rounded-lg border-2 border-black bg-white/50 text-black/50 text-sm font-bold text-center">
+    <div className="flex flex-col items-center justify-center gap-2 h-32 mt-2 mb-2 mx-2 px-4 rounded-lg border border-[#111111]/60 bg-white/60 text-black/50 text-xs font-semibold text-center">
       {children}
       <span>{label}</span>
     </div>
@@ -48,14 +48,14 @@ function PreviewFile({ file, previewUrl, isLoading }: PreviewFileProps) {
         <img
           src={previewUrl}
           alt={file.name}
-          className="rounded-lg max-h-60 w-full object-contain border-2 border-black"
+          className="rounded-lg max-h-60 w-full object-contain border border-[#111111]/80"
         />
       ) : (
         <video
           src={previewUrl}
           controls
           muted
-          className="w-full max-h-60 object-contain bg-black rounded-lg border-2 border-black"
+          className="w-full max-h-60 object-contain bg-black rounded-lg border border-[#111111]/80"
           disablePictureInPicture
         />
       )}

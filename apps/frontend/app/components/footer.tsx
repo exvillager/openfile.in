@@ -8,7 +8,7 @@ const GITHUB_REPO_URL = "https://github.com/exvillager/openfile.in";
 
 function Footer() {
   return (
-    <footer className="border-t-[3px] border-black bg-[#FFF8E7] mt-8">
+    <footer className="border-t border-black/15 bg-[#FFF8E7] mt-8">
       <div className="max-w-5xl mx-auto px-6 py-12">
         <div className="grid md:grid-cols-4 gap-10 mb-10">
           <div className="md:col-span-2">
@@ -73,13 +73,13 @@ function Footer() {
           </div>
         </div>
 
-        <div className="border-t-2 border-black/15 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p className="text-xs text-black/60 font-bold">
+        <div className="border-t border-black/10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <p className="text-xs text-black/55 font-medium">
             © {new Date().getFullYear()} OpenFile. All rights reserved.
           </p>
           <div className="flex items-center gap-3">
-            <NBBadge color="green" className="text-[11px]">
-              <Shield className="w-3 h-3" strokeWidth={2.5} />
+            <NBBadge color="white" className="text-[11px]">
+              <Shield className="w-3 h-3" strokeWidth={2.25} />
               End-to-end encrypted
             </NBBadge>
             <a

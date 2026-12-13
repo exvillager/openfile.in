@@ -73,14 +73,15 @@ export function EditLinkModal({ open, link, onClose, onSaved }: Props) {
     >
       <NBCard
         color="white"
+        shadow="md"
         className="w-full max-w-sm p-5"
         onClick={(e: React.MouseEvent) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-base font-extrabold text-black">Edit Link</h3>
+          <h3 className="text-base font-bold text-black">Edit Link</h3>
           <button
             onClick={onClose}
-            className="p-1 rounded-md border-2 border-black hover:bg-[#FFF8E7]"
+            className="p-1 rounded-md border border-[#111111]/80 hover:bg-[#FFF8E7]"
             aria-label="Close"
           >
             <X size={14} />
@@ -89,7 +90,7 @@ export function EditLinkModal({ open, link, onClose, onSaved }: Props) {
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div>
-            <label className="block text-xs font-extrabold text-black/70 mb-1">Link Name</label>
+            <label className="block text-xs font-semibold text-black/65 mb-1">Link Name</label>
             <input
               type="text"
               value={name}
@@ -100,7 +101,7 @@ export function EditLinkModal({ open, link, onClose, onSaved }: Props) {
           </div>
 
           <div>
-            <label className="block text-xs font-extrabold text-black/70 mb-1">
+            <label className="block text-xs font-semibold text-black/65 mb-1">
               Max Uploads (currently {link.uploadCount} used)
             </label>
             <input
@@ -113,7 +114,7 @@ export function EditLinkModal({ open, link, onClose, onSaved }: Props) {
           </div>
 
           <div>
-            <label className="block text-xs font-extrabold text-black/70 mb-1.5">
+            <label className="block text-xs font-semibold text-black/65 mb-1.5">
               Extend Expiry
             </label>
             <div className="flex flex-wrap gap-1.5">
