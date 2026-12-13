@@ -58,6 +58,12 @@ export interface IFileService {
     user_id: string,
     filter: FileFilterValue,
   ): Promise<ApiResponse>;
+  bulkUpdateFileFilter(
+    link_id: string,
+    file_ids: string[],
+    user_id: string,
+    filter: FileFilterValue,
+  ): Promise<ApiResponse>;
 }
 
 export interface IFileRepo {
@@ -102,6 +108,13 @@ export interface IFileRepo {
     userId: string,
     filter: FileFilterValue,
   ): Promise<FileRow | null>;
+
+  bulkUpdateFileFilter(
+    fileIds: string[],
+    linkId: string,
+    userId: string,
+    filter: FileFilterValue,
+  ): Promise<{ id: string; filter: string | null }[]>;
 
   /** Reservations whose deadline has passed and that were never confirmed. */
   find_expired_pending_files(limit: number): Promise<ExpiredPendingFile[]>;

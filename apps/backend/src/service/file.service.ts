@@ -217,4 +217,28 @@ export default class FileService implements IFileService {
       filter: updated.filter,
     });
   };
+
+  bulkUpdateFileFilter = async (
+    link_id: string,
+    file_ids: string[],
+    user_id: string,
+    filter: FileFilterValue,
+  ) => {
+    const link = await this.link_repository.findLinkByIdAndUser(link_id, user_id);
+    if (!link) {
+      throw new ApiError("Link doesn't exist or unauthorized.", 404);
+    }
+
+    const updated = await this.fileRepository.bulkUpdateFileFilter(
+      file_ids,
+      link.id,
+      user_id,
+      filter,
+    );
+
+    return new ApiResponse(200, "File filters updated successfully", {
+      updatedIds: updated.map((f) => f.id),
+      filter,
+    });
+  };
 }

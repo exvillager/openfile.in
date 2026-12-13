@@ -206,6 +206,43 @@ export function useDeleteLink() {
   });
 }
 
+type FilesInfiniteData = InfiniteData<{ data: FileItem[]; page: number }>;
+
+function applyFilterOptimistically(
+  queryClient: ReturnType<typeof useQueryClient>,
+  linkId: string,
+  token: string,
+  ids: Set<string>,
+  filter: FileFilterValue,
+) {
+  const snapshots = queryClient.getQueriesData<FilesInfiniteData>({
+    queryKey: ["files", linkId, token],
+  });
+
+  queryClient.setQueriesData<FilesInfiniteData>({ queryKey: ["files", linkId, token] }, (old) => {
+    if (!old) return old;
+    return {
+      ...old,
+      pages: old.pages.map((page) => ({
+        ...page,
+        data: page.data.map((f) => (ids.has(f.id) ? { ...f, filter } : f)),
+      })),
+    };
+  });
+
+  return snapshots;
+}
+
+function rollbackSnapshots(
+  queryClient: ReturnType<typeof useQueryClient>,
+  snapshots: [readonly unknown[], FilesInfiniteData | undefined][] | undefined,
+) {
+  if (!snapshots) return;
+  for (const [key, data] of snapshots) {
+    queryClient.setQueryData(key, data);
+  }
+}
+
 const updateFileFilter = async ({
   linkId,
   fileId,
@@ -227,6 +264,35 @@ const updateFileFilter = async ({
   return data as { data: { id: string; filter: FileFilterValue } };
 };
 
+export const bulkUpdateFileFilter = async ({
+  linkId,
+  fileIds,
+  filter,
+}: {
+  linkId: string;
+  fileIds: string[];
+  filter: FileFilterValue;
+}) => {
+  // Backend accepts up to 100 ids per call; chunk so large selections or legacy migrations succeed.
+  const chunks: string[][] = [];
+  for (let i = 0; i < fileIds.length; i += 100) {
+    chunks.push(fileIds.slice(i, i + 100));
+  }
+  await Promise.all(
+    chunks.map(async (chunk) => {
+      const res = await fetch(`${API_URL}/api/v1/file/${linkId}/files/filter`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ fileIds: chunk, filter }),
+      });
+      checkUnauthorized(res);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || "Failed to update file filters");
+    }),
+  );
+};
+
 export function useUpdateFileFilter(linkId: string, token: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -234,32 +300,39 @@ export function useUpdateFileFilter(linkId: string, token: string) {
       updateFileFilter({ linkId, fileId, filter }),
     onMutate: async ({ fileId, filter }) => {
       await queryClient.cancelQueries({ queryKey: ["files", linkId, token] });
-      const snapshots = queryClient.getQueriesData<
-        InfiniteData<{ data: FileItem[]; page: number }>
-      >({ queryKey: ["files", linkId, token] });
-
-      queryClient.setQueriesData<InfiniteData<{ data: FileItem[]; page: number }>>(
-        { queryKey: ["files", linkId, token] },
-        (old) => {
-          if (!old) return old;
-          return {
-            ...old,
-            pages: old.pages.map((page) => ({
-              ...page,
-              data: page.data.map((f) => (f.id === fileId ? { ...f, filter } : f)),
-            })),
-          };
-        },
+      const snapshots = applyFilterOptimistically(
+        queryClient,
+        linkId,
+        token,
+        new Set([fileId]),
+        filter,
       );
-
       return { snapshots };
     },
-    onError: (_err, _vars, ctx) => {
-      if (!ctx?.snapshots) return;
-      for (const [key, data] of ctx.snapshots) {
-        queryClient.setQueryData(key, data);
-      }
+    onError: (_err, _vars, ctx) => rollbackSnapshots(queryClient, ctx?.snapshots),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["files", linkId, token] });
     },
+  });
+}
+
+export function useBulkUpdateFileFilter(linkId: string, token: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ fileIds, filter }: { fileIds: string[]; filter: FileFilterValue }) =>
+      bulkUpdateFileFilter({ linkId, fileIds, filter }),
+    onMutate: async ({ fileIds, filter }) => {
+      await queryClient.cancelQueries({ queryKey: ["files", linkId, token] });
+      const snapshots = applyFilterOptimistically(
+        queryClient,
+        linkId,
+        token,
+        new Set(fileIds),
+        filter,
+      );
+      return { snapshots };
+    },
+    onError: (_err, _vars, ctx) => rollbackSnapshots(queryClient, ctx?.snapshots),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["files", linkId, token] });
     },

@@ -9,10 +9,10 @@ import { nbButtonClass, nbInputClass } from "~/components/ui/neobrutal";
 function Profile() {
   const [page, setPage] = useState<number>(1);
   const [searchText, setSearchText] = useState("");
-  const [debouncedSearch, setDebounceSearch] = useState<string | null>(null);
+  const [debouncedSearch, setDebounceSearch] = useState("");
 
   const limit = 50;
-  const { data, isLoading, isError, refetch } = useUserLinksQuery(page, searchText, limit);
+  const { data, isLoading, isError, refetch } = useUserLinksQuery(page, debouncedSearch, limit);
   const {
     data: storageUsed,
     isLoading: storageUsedLoading,
@@ -21,13 +21,12 @@ function Profile() {
   const { data: LinkCounts } = useLinkCount();
 
   useEffect(() => {
-    const handler = setTimeout(() => setDebounceSearch(searchText), 300);
+    const handler = setTimeout(() => {
+      setDebounceSearch(searchText);
+      setPage(1);
+    }, 300);
     return () => clearTimeout(handler);
   }, [searchText]);
-
-  useEffect(() => {
-    refetch();
-  }, [page, debouncedSearch]);
 
   if (isLoading)
     return (

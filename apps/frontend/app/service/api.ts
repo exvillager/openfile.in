@@ -111,9 +111,9 @@ const fetchUserLinks = async ({ page = 1, searchQuery = "", limit = 50 }) => {
 };
 export function useUserLinksQuery(page: number, searchQuery: string, limit: number = 50) {
   return useQuery({
-    queryKey: ["user-links"],
+    queryKey: ["user-links", page, searchQuery, limit],
     queryFn: () => fetchUserLinks({ page, searchQuery, limit }),
-    staleTime: Infinity,
+    staleTime: 30_000,
     gcTime: 1000 * 60 * 10,
     refetchOnWindowFocus: false,
     retry: false,
@@ -199,13 +199,21 @@ export function useUploadS3Mutation() {
   });
 }
 
-const fetchUserFiles = async (linkId: string, token: string, page: number, limit: number) => {
-  const res = await apiFetch(
-    `${backendUrl}/api/v1/file/${linkId}/${token}/files?page=${page}&limit=${limit}`,
-    {
-      method: "GET",
-    },
-  );
+const fetchUserFiles = async (
+  linkId: string,
+  token: string,
+  page: number,
+  limit: number,
+  filter?: "HIDE" | "VISIBLE",
+) => {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+  if (filter) params.set("filter", filter);
+  const res = await apiFetch(`${backendUrl}/api/v1/file/${linkId}/${token}/files?${params}`, {
+    method: "GET",
+  });
 
   if (!res.ok) {
     throw new Error("Failed to fetch user files");
@@ -214,11 +222,17 @@ const fetchUserFiles = async (linkId: string, token: string, page: number, limit
   return res.json();
 };
 
-export function useUserFilesQuery(linkId: string, token: string, page: number, limit: number) {
+export function useUserFilesQuery(
+  linkId: string,
+  token: string,
+  page: number,
+  limit: number,
+  filter?: "HIDE" | "VISIBLE",
+) {
   return useQuery({
-    queryKey: ["user-files"],
-    queryFn: () => fetchUserFiles(linkId, token, page, limit),
-    enabled: !!token,
+    queryKey: ["user-files", linkId, token, page, limit, filter ?? "all"],
+    queryFn: () => fetchUserFiles(linkId, token, page, limit, filter),
+    enabled: !!linkId && !!token,
   });
 }
 
@@ -406,6 +420,35 @@ const updateFileFilter = async ({
 export function useUpdateFileFilter() {
   return useMutation({
     mutationFn: updateFileFilter,
+  });
+}
+
+const bulkUpdateFileFilter = async ({
+  linkId,
+  fileIds,
+  filter,
+}: {
+  linkId: string;
+  fileIds: string[];
+  filter: "HIDE" | null;
+}) => {
+  const chunks: string[][] = [];
+  for (let i = 0; i < fileIds.length; i += 100) {
+    chunks.push(fileIds.slice(i, i + 100));
+  }
+  await Promise.all(
+    chunks.map((chunk) =>
+      axiosInstance.put(`/api/v1/file/${linkId}/files/filter`, {
+        fileIds: chunk,
+        filter,
+      }),
+    ),
+  );
+};
+
+export function useBulkUpdateFileFilter() {
+  return useMutation({
+    mutationFn: bulkUpdateFileFilter,
   });
 }
 

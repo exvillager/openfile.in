@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams, useNavigate } from "react-router";
-import { useUserFilesQuery } from "~/service/api";
+import { useBulkUpdateFileFilter, useUserFilesQuery } from "~/service/api";
 import type { FileItem } from "types/types";
 import { FileCard } from "~/components/file-card";
 import Spinner from "~/components/spinner";
 import { toast } from "sonner";
-import { ArrowLeft, Key, AlertTriangle, Files } from "lucide-react";
+import { ArrowLeft, Key, AlertTriangle, Files, Eye, EyeOff, X } from "lucide-react";
 import { NBCard, nbButtonClass, nbInputClass } from "~/components/ui/neobrutal";
 
 function LinkPage() {
@@ -19,22 +19,70 @@ function LinkPage() {
   const [inputValue, setInputValue] = useState("");
   const [showKeyIvInput, setShowKeyIvInput] = useState(false);
   const [filter, setFilter] = useState<"all" | "hidden">("all");
+  const [page, setPage] = useState(1);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  const page = 1;
   const limit = 50;
+  const serverFilter = filter === "hidden" ? "HIDE" : "VISIBLE";
 
   const { data, isError, error, isLoading, refetch } = useUserFilesQuery(
     id ?? "",
     token,
     page,
     limit,
+    serverFilter,
   );
-  const files: FileItem[] = data?.data ?? [];
-  const hiddenCount = files.filter((f) => f.filter === "HIDE").length;
-  const visibleCount = files.length - hiddenCount;
-  const filteredFiles = files.filter((f) =>
-    filter === "hidden" ? f.filter === "HIDE" : f.filter !== "HIDE",
-  );
+  const { mutateAsync: bulkUpdateFilter, isPending: isBulkUpdating } = useBulkUpdateFileFilter();
+  const files: FileItem[] = useMemo(() => data?.data ?? [], [data?.data]);
+  const visibleCount: number = data?.counts?.visible ?? (filter === "all" ? files.length : 0);
+  const hiddenCount: number = data?.counts?.hidden ?? (filter === "hidden" ? files.length : 0);
+  const totalForTab = filter === "hidden" ? hiddenCount : visibleCount;
+  const totalPages = Math.max(1, Math.ceil(totalForTab / limit));
+
+  const activeSelectedIds = useMemo(() => {
+    const present = new Set(files.map((f) => f.id));
+    return new Set(Array.from(selectedIds).filter((fid) => present.has(fid)));
+  }, [files, selectedIds]);
+
+  const switchFilter = (next: "all" | "hidden") => {
+    setFilter(next);
+    setPage(1);
+    setSelectedIds(new Set());
+  };
+
+  const toggleSelect = (fileId: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(fileId)) next.delete(fileId);
+      else next.add(fileId);
+      return next;
+    });
+  };
+
+  const allSelected = files.length > 0 && activeSelectedIds.size === files.length;
+
+  const handleBulkFilter = async () => {
+    const fileIds = Array.from(activeSelectedIds);
+    if (fileIds.length === 0) return;
+    const nextFilter = filter === "hidden" ? null : "HIDE";
+    try {
+      await bulkUpdateFilter({ linkId: id ?? "", fileIds, filter: nextFilter });
+      toast.success(
+        nextFilter === "HIDE"
+          ? `${fileIds.length} file${fileIds.length > 1 ? "s" : ""} hidden`
+          : `${fileIds.length} file${fileIds.length > 1 ? "s" : ""} unhidden`,
+      );
+      setSelectedIds(new Set());
+      if (files.length === fileIds.length && page > 1) {
+        setPage((p) => Math.max(1, p - 1));
+      } else {
+        refetch();
+      }
+    } catch (e) {
+      console.error("Bulk filter update failed:", e);
+      toast.error("Failed to update selected files.");
+    }
+  };
 
   useEffect(() => {
     const hashParams = new URLSearchParams(window.location.hash.slice(1));
@@ -141,47 +189,109 @@ function LinkPage() {
         </NBCard>
       )}
 
-      {/* Filter tabs */}
-      {files.length > 0 && (
-        <div className="flex items-center gap-2 mb-5">
-          <button
-            onClick={() => setFilter("all")}
-            className={nbButtonClass({
-              color: filter === "all" ? "yellow" : "white",
-              size: "sm",
-            })}
-          >
-            All ({visibleCount})
-          </button>
-          <button
-            onClick={() => setFilter("hidden")}
-            className={nbButtonClass({
-              color: filter === "hidden" ? "yellow" : "white",
-              size: "sm",
-            })}
-          >
-            Hidden ({hiddenCount})
-          </button>
+      {/* Filter tabs + bulk selection bar */}
+      {(visibleCount > 0 || hiddenCount > 0) && (
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => switchFilter("all")}
+              className={nbButtonClass({
+                color: filter === "all" ? "yellow" : "white",
+                size: "sm",
+              })}
+            >
+              All ({visibleCount})
+            </button>
+            <button
+              onClick={() => switchFilter("hidden")}
+              className={nbButtonClass({
+                color: filter === "hidden" ? "yellow" : "white",
+                size: "sm",
+              })}
+            >
+              Hidden ({hiddenCount})
+            </button>
+          </div>
+
+          {files.length > 0 && (
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() =>
+                  setSelectedIds(allSelected ? new Set() : new Set(files.map((f) => f.id)))
+                }
+                className={nbButtonClass({ color: "white", size: "sm" })}
+              >
+                {allSelected ? "Clear all" : `Select all (${files.length})`}
+              </button>
+              {activeSelectedIds.size > 0 && (
+                <>
+                  <button
+                    onClick={handleBulkFilter}
+                    disabled={isBulkUpdating}
+                    className={nbButtonClass({ color: "yellow", size: "sm", className: "gap-1.5" })}
+                  >
+                    {filter === "hidden" ? <Eye size={13} /> : <EyeOff size={13} />}
+                    {filter === "hidden"
+                      ? `Unhide (${activeSelectedIds.size})`
+                      : `Hide (${activeSelectedIds.size})`}
+                  </button>
+                  <button
+                    onClick={() => setSelectedIds(new Set())}
+                    className={nbButtonClass({ color: "white", size: "sm" })}
+                    aria-label="Clear selection"
+                  >
+                    <X size={13} />
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </div>
       )}
 
       {/* File grid */}
-      {filteredFiles.length > 0 ? (
-        <div className="max-h-[70vh] overflow-y-auto pr-1">
-          <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-            {filteredFiles.map((file: FileItem) => (
-              <FileCard
-                key={file.id}
-                file={file}
-                iv={iv}
-                token={token}
-                ivkey={key}
-                linkId={id ?? ""}
-                onDeleted={refetch}
-              />
-            ))}
+      {files.length > 0 ? (
+        <>
+          <div className="max-h-[70vh] overflow-y-auto pr-1">
+            <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+              {files.map((file: FileItem) => (
+                <FileCard
+                  key={file.id}
+                  file={file}
+                  iv={iv}
+                  token={token}
+                  ivkey={key}
+                  linkId={id ?? ""}
+                  onDeleted={refetch}
+                  selected={activeSelectedIds.has(file.id)}
+                  onToggleSelect={() => toggleSelect(file.id)}
+                />
+              ))}
+            </div>
           </div>
-        </div>
+
+          {totalPages > 1 && (
+            <div className="mt-6 flex justify-center items-center gap-3">
+              <button
+                className={nbButtonClass({ color: "white", size: "sm" })}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page === 1}
+              >
+                ← Prev
+              </button>
+              <span className="text-sm text-black/60 font-bold">
+                Page {page} of {totalPages}
+              </span>
+              <button
+                className={nbButtonClass({ color: "white", size: "sm" })}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={page >= totalPages}
+              >
+                Next →
+              </button>
+            </div>
+          )}
+        </>
       ) : (
         <NBCard
           color="white"
@@ -191,14 +301,14 @@ function LinkPage() {
             <Files size={22} />
           </div>
           <p className="text-black font-extrabold mb-1">
-            {files.length === 0
+            {visibleCount === 0 && hiddenCount === 0
               ? "No files uploaded yet"
               : filter === "hidden"
                 ? "No hidden files"
                 : "All files are hidden"}
           </p>
           <p className="text-black/60 text-sm font-medium">
-            {files.length === 0
+            {visibleCount === 0 && hiddenCount === 0
               ? "Share the upload link to receive encrypted files."
               : filter === "hidden"
                 ? "Files you hide will show up here."

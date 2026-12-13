@@ -17,6 +17,8 @@ type FileCardProps = {
   ivkey: string;
   linkId: string;
   onDeleted: () => void;
+  selected?: boolean;
+  onToggleSelect?: () => void;
 };
 
 function getFileExt(name: string) {
@@ -37,7 +39,16 @@ function getExtColor(ext: string): string {
   return "bg-[#FFF8E7]";
 }
 
-export function FileCard({ file, iv, ivkey, token, linkId, onDeleted }: FileCardProps) {
+export function FileCard({
+  file,
+  iv,
+  ivkey,
+  token,
+  linkId,
+  onDeleted,
+  selected = false,
+  onToggleSelect,
+}: FileCardProps) {
   const [showPreview, setShowPreview] = useState(false);
   const [decryptedBlob, setDecryptedBlob] = useState<Blob | null>(null);
   const [decryptedUrl, setDecryptedUrl] = useState<string | null>(null);
@@ -151,9 +162,21 @@ export function FileCard({ file, iv, ivkey, token, linkId, onDeleted }: FileCard
   };
 
   return (
-    <NBCard color="white" className="p-4 flex flex-col gap-3">
+    <NBCard
+      color="white"
+      className={`p-4 flex flex-col gap-3 ${selected ? "ring-2 ring-black bg-[#FFFDF2]" : ""}`}
+    >
       {/* File info */}
       <div className="flex items-start gap-3">
+        {onToggleSelect && (
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={onToggleSelect}
+            aria-label={`Select ${file.name}`}
+            className="mt-2.5 h-4 w-4 accent-black cursor-pointer flex-shrink-0"
+          />
+        )}
         <div
           className={`w-10 h-10 rounded-lg border-2 border-black flex items-center justify-center flex-shrink-0 ${getExtColor(ext)}`}
         >

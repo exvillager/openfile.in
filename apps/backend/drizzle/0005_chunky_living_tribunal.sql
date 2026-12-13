@@ -1,0 +1,1 @@
+CREATE INDEX "File_uploadLinkId_status_filter_idx" ON "File" USING btree ("uploadLinkId","status","filter");

@@ -9,10 +9,18 @@ type FileRow = typeof files.$inferSelect;
 
 export const FILE_SORTS = ["newest", "oldest", "name", "size"] as const;
 export type FileSort = (typeof FILE_SORTS)[number];
-/** File-list ordering and name filter; both optional (default: newest first, no filter). */
+export const FILE_LIST_FILTERS = ["HIDE", "VISIBLE"] as const;
+export type FileListFilter = (typeof FILE_LIST_FILTERS)[number];
+/** File-list ordering, visibility filter, and name search; all optional. */
 export interface FileListOptions {
   sort?: FileSort;
   q?: string;
+  filter?: FileListFilter;
+}
+
+export interface FileFilterCounts {
+  visible: number;
+  hidden: number;
 }
 
 export interface ILinkRepo {
@@ -118,6 +126,7 @@ export interface ILinkRepo {
       size: bigint;
       filter: string | null;
     }[];
+    counts: FileFilterCounts;
   } | null>;
 
   findUserLinks(

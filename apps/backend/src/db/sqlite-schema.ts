@@ -78,7 +78,10 @@ export const files = sqliteTable(
       .$defaultFn(() => new Date())
       .notNull(),
   },
-  (table) => [index("File_status_expiresAt_idx").on(table.status, table.expiresAt)],
+  (table) => [
+    index("File_status_expiresAt_idx").on(table.status, table.expiresAt),
+    index("File_uploadLinkId_status_filter_idx").on(table.uploadLinkId, table.status, table.filter),
+  ],
 );
 
 export const filesRelations = relations(files, ({ one }) => ({

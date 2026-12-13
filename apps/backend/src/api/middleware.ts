@@ -1,5 +1,12 @@
 import { ICache } from "../interface/cache.interface";
-import { FILE_SORTS, FileSort, ILinkRepo, Link } from "../interface/link.interface";
+import {
+  FILE_LIST_FILTERS,
+  FILE_SORTS,
+  FileListFilter,
+  FileSort,
+  ILinkRepo,
+  Link,
+} from "../interface/link.interface";
 import { IUserRepository } from "../interface/user.interface";
 import { HTTPException } from "diesel-core/http-exception";
 import { verifyToken, verifyRefreshToken } from "../utils/jwt";
@@ -337,6 +344,10 @@ export class DieselMiddlewares {
 
       const sortParam = c.query.sort;
       const sort = FILE_SORTS.includes(sortParam as FileSort) ? (sortParam as FileSort) : undefined;
+      const filterParam = c.query.filter;
+      const filter = FILE_LIST_FILTERS.includes(filterParam as FileListFilter)
+        ? (filterParam as FileListFilter)
+        : undefined;
       const q = typeof c.query.q === "string" ? c.query.q.trim().slice(0, 100) : "";
 
       const link = await this.linkRepository.findLinkWithFilesByTokenAndUserId(
@@ -345,11 +356,12 @@ export class DieselMiddlewares {
         decoded.id as string,
         skip,
         limit,
-        { sort, q: q || undefined },
+        { sort, q: q || undefined, filter },
       );
       if (!link) throw new HTTPException(404, { message: "No files found or unauthorized access" });
 
       c.set("files", link.files);
+      c.set("fileCounts", link.counts);
       c.set("pagination", { page, limit });
     } catch (error: any) {
       if (error?.name === "HTTPException") throw error;

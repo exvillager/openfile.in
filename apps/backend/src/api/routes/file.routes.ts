@@ -21,6 +21,7 @@ diesel_file_router
     diesel_file_controller.getUploadPresignedUrl,
   )
   .post("/notify-upload", dieselMiddleware.validateToken, diesel_file_controller.notifyFileUpload)
+  .put("/:id/files/filter", dieselMiddleware.fetchUser, diesel_file_controller.bulkUpdateFileFilter)
   .put(
     "/:id/files/:file_id/filter",
     dieselMiddleware.fetchUser,
