@@ -2,7 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import type { createLinkArgs } from "types/types";
 import { useAuth } from "~/zustand/store";
 import axios from "axios";
-import { apiFetch, axiosInstance } from "./http";
+import { apiFetch, axiosInstance, backendFetch } from "./http";
 import { useUploadProgressStore } from "~/zustand/progress-store";
 import { useUploadStatusStore } from "~/zustand/upload-status-store";
 
@@ -12,7 +12,7 @@ const backendUrl = import.meta.env.VITE_BACKEND_APP_URL;
 // export function useGoogleLoginHandler() { ... }
 
 export const signup = async (username: string, password: string) => {
-  const res = await fetch(`${backendUrl}/api/v1/auth/signup`, {
+  const res = await backendFetch(`${backendUrl}/api/v1/auth/signup`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ username, password }),
@@ -25,7 +25,7 @@ export const signup = async (username: string, password: string) => {
 };
 
 export const login = async (username: string, password: string) => {
-  const res = await fetch(`${backendUrl}/api/v1/auth/login`, {
+  const res = await backendFetch(`${backendUrl}/api/v1/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ username, password }),
@@ -58,7 +58,7 @@ export const authCheck = async () => {
 
 export const logout = async () => {
   try {
-    const res = await fetch(`${backendUrl}/api/v1/auth/logout`, {
+    const res = await backendFetch(`${backendUrl}/api/v1/auth/logout`, {
       method: "GET",
       credentials: "include",
     });
@@ -75,7 +75,7 @@ export const logout = async () => {
 };
 
 const fetchValidateToken = async (token: string) => {
-  const res = await fetch(`${backendUrl}/api/v1/link/validate?token=${token}`, {
+  const res = await backendFetch(`${backendUrl}/api/v1/link/validate?token=${token}`, {
     method: "GET",
     credentials: "include",
   });
@@ -121,7 +121,7 @@ export function useUserLinksQuery(page: number, searchQuery: string, limit: numb
 }
 
 const uploadFiles = async ({ formData, token }: { formData: FormData; token: string }) => {
-  const res = await fetch(`${backendUrl}/api/v1/file?token=${token}`, {
+  const res = await backendFetch(`${backendUrl}/api/v1/file?token=${token}`, {
     method: "POST",
     body: formData,
     headers: {
@@ -247,7 +247,7 @@ export function useUserFilesQuery(
 
 export const getUploadUrl = async (mimeType: string, token: string | null, fileSize: number) => {
   try {
-    const res = await fetch(`${backendUrl}/api/v1/file/upload-url?token=${token}`, {
+    const res = await backendFetch(`${backendUrl}/api/v1/file/upload-url?token=${token}`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -279,7 +279,7 @@ const updateS3UpoadDB = async ({
   filename: string;
 }) => {
   try {
-    const res = await fetch(`${backendUrl}/api/v1/file/notify-upload?token=${token}`, {
+    const res = await backendFetch(`${backendUrl}/api/v1/file/notify-upload?token=${token}`, {
       method: "POST",
       credentials: "include",
       headers: {
