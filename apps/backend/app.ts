@@ -7,6 +7,7 @@ import { diesel_link_router } from "@/api/routes/link.routes";
 import { diesel_file_router } from "@/api/routes/file.routes";
 import { diesel_app_lock_router } from "@/api/routes/app-lock.routes";
 import { CONFIG } from "@/config";
+import { REQUEST_ID_CTX_KEY, REQUEST_ID_HEADER, resolveRequestId } from "@/utils/request-id";
 
 // Turns a raw request URL into a low-cardinality, secret-free metric label.
 // Drops the query string (upload/validate endpoints carry `?token=...`, which
@@ -42,11 +43,28 @@ export function createApp() {
 
   app
     // CORS
-    .use(cors({ origin: allowedOrigins, credentials: true }))
+    .use(
+      cors({
+        origin: allowedOrigins,
+        credentials: true,
+        allowedHeaders: ["Content-Type", "Authorization", REQUEST_ID_HEADER],
+        exposedHeaders: [REQUEST_ID_HEADER],
+      }),
+    )
 
-    // Stamp request start time for metrics
+    // Stamp request start time for metrics, and pick up the request id
+    // (client-sent X-Request-Id, or a fresh one) for tracing
     .addHooks("onRequest", (ctx) => {
       ctx.set("_start", Date.now());
+      ctx.set(REQUEST_ID_CTX_KEY, resolveRequestId(ctx.req.headers.get(REQUEST_ID_HEADER)));
+    })
+
+    // Echo the request id back so client and server can correlate the request
+    .addHooks("onSend", async (ctx, res) => {
+      if (!res) return;
+      const requestId = ctx.get<string>(REQUEST_ID_CTX_KEY);
+      if (requestId) res.headers.set(REQUEST_ID_HEADER, requestId);
+      return res;
     })
 
     // Prometheus metrics

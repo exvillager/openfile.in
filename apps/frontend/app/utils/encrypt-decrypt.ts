@@ -1,5 +1,6 @@
 import type { FileItem } from "types/types";
 import { useFileStatusStore } from "../zustand/fileStatusStore";
+import { backendFetch } from "../service/http";
 
 export const ENCRYPTION_ALGORITHM = "AES-GCM";
 // Links created before the AES-GCM migration used a 16-byte IV (AES-CBC requirement);
@@ -74,7 +75,7 @@ export const decryptAndDownloadFileWithCrypto = async (
   const awskey = new URL(file?.url).pathname.slice(1);
   useFileStatusStore.getState().updateFileStatus("getting signed URL..");
   try {
-    const download_url = await fetch(
+    const download_url = await backendFetch(
       `${import.meta.env.VITE_BACKEND_APP_URL}/api/v1/file/signed-url?s3key=${awskey}&token=${token}&fileId=${file.id}`,
       {
         credentials: "include",
