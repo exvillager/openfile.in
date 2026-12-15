@@ -1,6 +1,6 @@
 import type { FileItem } from "types/types";
 import { useFileStatusStore } from "../zustand/fileStatusStore";
-import { backendFetch } from "../service/http";
+import { backendFetch } from "../service/request-id";
 
 export const ENCRYPTION_ALGORITHM = "AES-GCM";
 // Links created before the AES-GCM migration used a 16-byte IV (AES-CBC requirement);
