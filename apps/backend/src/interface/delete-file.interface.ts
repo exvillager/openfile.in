@@ -1,5 +1,5 @@
 export interface IDeleteFileRepo {
-  createMany(files: any, linkId: string);
+  createMany(files: any, linkId: string): Promise<any[]>;
   /** maxAttempts: only rows with attempts below it. */
   findExpiredLinkCount(
     type: "PENDING" | "DELETED" | "FAILED",
