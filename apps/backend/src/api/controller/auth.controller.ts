@@ -64,7 +64,7 @@ export class DieselAuthController {
       set_cookie({ c, accessToken, refreshToken });
       return c.json(apiResponse.data, apiResponse.statusCode);
     } catch (error) {
-      console.error("Signup error:", error.message);
+      console.error("Signup error:", (error as { message?: string })?.message ?? error);
       throw new HTTPException(500, { res: handleErrorResponse(c, error) });
       return handleErrorResponse(c, error);
     }
@@ -85,7 +85,7 @@ export class DieselAuthController {
       set_cookie({ c, accessToken, refreshToken });
       return c.json(apiResponse.data, apiResponse.statusCode);
     } catch (error) {
-      console.error("Login error:", error.message);
+      console.error("Login error:", error instanceof Error ? error.message : error);
       throw new HTTPException(500, { res: handleErrorResponse(c, error) });
       return handleErrorResponse(c, error);
     }
@@ -107,7 +107,7 @@ export class DieselAuthController {
       c.setCookie("refreshToken", "", refreshTokenOptions as any);
       return c.json({ message: "User logged out successfully" });
     } catch (error) {
-      console.error("Logout error:", error.message);
+      console.error("Logout error:", error instanceof Error ? error.message : error);
       throw new HTTPException(500, { res: handleErrorResponse(c, error) });
       return handleErrorResponse(c, error);
     }
@@ -118,7 +118,7 @@ export class DieselAuthController {
       const user = mustGet<User>(c, "user");
       return c.json({ user });
     } catch (error) {
-      console.error("check auth error:", error.message);
+      console.error("check auth error:", error instanceof Error ? error.message : error);
       throw new HTTPException(500, { res: handleErrorResponse(c, error) });
       return handleErrorResponse(c, error);
     }

@@ -8,7 +8,7 @@
       "start": "bun run index.ts",
       "cf:dev": "bunx wrangler dev",
       "cf:deploy": "bunx wrangler deploy",
-      "compile": "bun build ./index.ts --compile --bytecode --format=esm --outfile app-server",
+      "compile": "bun build ./index.ts --compile --aot --compile-autoload-dotenv --outfile app-server",
       "dev:local": "DB_CLIENT=sqlite bun run --hot index.ts",
       "generate": "bunx drizzle-kit generate",
       "migrate": "bun run scripts/migrate.ts",
@@ -17,7 +17,7 @@
       "push:sqlite": "bunx drizzle-kit push --config=drizzle.sqlite.config.ts"
    },
    "devDependencies": {
-      "@types/bun": "latest",
+      "@types/bun": "^1.5.0",
       "@types/pg": "^8.15.2",
       "drizzle-kit": "^0.31.5",
       "tsx": "^4.20.6",

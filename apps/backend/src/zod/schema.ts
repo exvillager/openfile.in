@@ -70,9 +70,9 @@ export const secretKeySchema = z.object({
 });
 
 export const fileSchema = z
-  .custom((file) => file instanceof File)
+  .custom<File>((file) => file instanceof File)
   .refine(
-    (file: File) => {
+    (file) => {
       const mime = file.type;
       return mime.startsWith("image/") || mime.startsWith("video/");
     },

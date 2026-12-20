@@ -14,7 +14,6 @@
       "skipLibCheck": true,
       "noEmitOnError": false,
       "strictNullChecks": true,
-      "baseUrl": ".",
       "paths": {
          "@/*": ["./src/*"]
       }

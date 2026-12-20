@@ -1,8 +1,12 @@
 {
   "name": "openfile",
-  "version": "0.0.44",
+  "version": "0.0.45",
   "private": true,
   "license": "AGPL-3.0",
+  "packageManager": "bun@1.5.0",
+  "engines": {
+    "bun": ">=1.5.0"
+  },
   "workspaces": [
     "apps/backend",
     "apps/frontend"

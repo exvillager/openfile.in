@@ -47,7 +47,11 @@ class FileSQL {
   }
 
   //
-  async createFileAndUpdateLink({ url, name, size }, linkId: number, userId: number) {
+  async createFileAndUpdateLink(
+    { url, name, size }: { url: string; name: string; size: number },
+    linkId: number,
+    userId: number,
+  ) {
     try {
       await pool.query("BEGIN");
 

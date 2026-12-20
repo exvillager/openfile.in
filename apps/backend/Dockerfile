@@ -1,4 +1,4 @@
-FROM oven/bun:latest AS builder
+FROM oven/bun:1.5.0 AS builder
 
 WORKDIR /app
 
@@ -13,9 +13,9 @@ COPY apps/backend ./apps/backend
 WORKDIR /app/apps/backend
 
 RUN bun run compile
-RUN bun build ./scripts/migrate.ts --compile --outfile migrate
+RUN bun build ./scripts/migrate.ts --compile --aot --outfile migrate
 
-FROM oven/bun:latest AS runner
+FROM oven/bun:1.5.0 AS runner
 
 WORKDIR /app
 
