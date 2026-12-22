@@ -12,6 +12,7 @@ import {
 import { User } from "../../interface/user.interface";
 import { Link } from "../../interface/link.interface";
 import { mustGet } from "../../utils/mustGet";
+import { logger } from "../../utils/logger";
 
 export default class DieselFileController {
   private static instance: DieselFileController;
@@ -50,7 +51,7 @@ export default class DieselFileController {
         200,
       );
     } catch (error) {
-      console.error("Error fetching files:", error);
+      logger.error({ err: error }, "Error fetching files");
       return handleErrorResponse(c, error);
     }
   };
@@ -78,7 +79,7 @@ export default class DieselFileController {
       });
       return c.json({ message: apiResponse.message }, apiResponse.statusCode);
     } catch (error) {
-      console.error("notifyFileUpload error:", error);
+      logger.error({ err: error }, "notifyFileUpload error");
       return handleErrorResponse(c, error);
     }
   };
@@ -96,7 +97,7 @@ export default class DieselFileController {
       );
       return c.json(res.data, res.statusCode);
     } catch (error) {
-      console.error("getUploadPresignedUrl error:", error);
+      logger.error({ err: error }, "getUploadPresignedUrl error");
       return handleErrorResponse(c, error);
     }
   };
@@ -118,7 +119,7 @@ export default class DieselFileController {
 
       return c.json(apiRespone, apiRespone.statusCode);
     } catch (error) {
-      console.error("Signed URL error:", error);
+      logger.error({ err: error, fileId }, "Signed URL error");
 
       return handleErrorResponse(c, error);
     }
@@ -141,7 +142,7 @@ export default class DieselFileController {
       );
       return c.json({ message: apiResponse.message }, apiResponse.statusCode);
     } catch (error) {
-      console.error("deleteFileFromLink error:", error);
+      logger.error({ err: error }, "deleteFileFromLink error");
       return handleErrorResponse(c, error);
     }
   };
@@ -170,7 +171,7 @@ export default class DieselFileController {
       );
       return c.json(apiResponse, apiResponse.statusCode);
     } catch (error) {
-      console.error("updateFileFilter error:", error);
+      logger.error({ err: error }, "updateFileFilter error");
       return handleErrorResponse(c, error);
     }
   };
@@ -198,7 +199,7 @@ export default class DieselFileController {
       );
       return c.json(apiResponse, apiResponse.statusCode);
     } catch (error) {
-      console.error("bulkUpdateFileFilter error:", error);
+      logger.error({ err: error }, "bulkUpdateFileFilter error");
       return handleErrorResponse(c, error);
     }
   };
@@ -225,7 +226,7 @@ export default class DieselFileController {
       );
       return c.json(apiResponse, apiResponse.statusCode);
     } catch (error) {
-      console.error("bulkDeleteFilesFromLink error:", error);
+      logger.error({ err: error }, "bulkDeleteFilesFromLink error");
       return handleErrorResponse(c, error);
     }
   };
@@ -237,7 +238,7 @@ export default class DieselFileController {
 
       return c.json(apiRespone, apiRespone.statusCode);
     } catch (error) {
-      console.error("storage used error:", error);
+      logger.error({ err: error }, "storageUsed error");
       return handleErrorResponse(c, error);
     }
   };

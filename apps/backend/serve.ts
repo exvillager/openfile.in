@@ -1,12 +1,13 @@
 import { Pool } from "pg";
 import { CONFIG } from "@/config"; // throws at import time if required env vars are missing
 import { createApp } from "./app";
+import { logger } from "@/utils/logger";
 
 async function checkDB() {
   const pool = new Pool({ connectionString: CONFIG.DATABASE_URL });
   try {
     await pool.query("SELECT 1");
-    console.log("[DB] Connection OK");
+    logger.info("DB connection OK");
   } finally {
     await pool.end();
   }
@@ -27,7 +28,5 @@ export async function startServer() {
     // cert: Bun.file("./localhost.crt"),
   });
 
-  console.log(
-    `Listening on http://localhost:${port} (worker ${process.env.OPENFILE_WORKER ?? "solo"}, pid ${process.pid})`,
-  );
+  logger.info({ port, pid: process.pid }, "HTTP server listening");
 }

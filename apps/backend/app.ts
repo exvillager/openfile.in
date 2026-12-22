@@ -1,6 +1,5 @@
 import { Diesel } from "diesel-core";
 import { cors } from "diesel-core/cors";
-import { logger, advancedLogger } from "diesel-core/logger";
 import { httpRequestsCounter, httpResponseTime, registry } from "./metrics";
 import { diesel_auth_router } from "@/api/routes/auth.routes";
 import { diesel_link_router } from "@/api/routes/link.routes";
@@ -8,12 +7,13 @@ import { diesel_file_router } from "@/api/routes/file.routes";
 import { diesel_app_lock_router } from "@/api/routes/app-lock.routes";
 import { CONFIG } from "@/config";
 import { REQUEST_ID_CTX_KEY, REQUEST_ID_HEADER, resolveRequestId } from "@/utils/request-id";
+import { getLogContext, logger, runWithLogContext } from "@/utils/logger";
 
-// Turns a raw request URL into a low-cardinality, secret-free metric label.
+// Turns a raw request URL into a low-cardinality, secret-free metric & log path.
 // Drops the query string (upload/validate endpoints carry `?token=...`, which
-// must never land in the publicly scrapable /metrics) and collapses dynamic
-// path segments (ids, uuids, tokens) so the label set stays bounded.
-function metricsPath(rawUrl: string): string {
+// must never land in /metrics or access logs) and collapses dynamic path segments
+// (ids, uuids, tokens) so labels stay bounded.
+function sanitizePath(rawUrl: string): string {
   let path = rawUrl;
   try {
     path = new URL(rawUrl, "http://local").pathname;
@@ -36,8 +36,6 @@ function metricsPath(rawUrl: string): string {
 
 export function createApp() {
   const app = new Diesel({});
-  app.useLogger(logger);
-  //app.useAdvancedLogger(advancedLogger)
 
   const allowedOrigins = CONFIG.CORS_ORIGINS?.split(",") || [];
 
@@ -52,11 +50,13 @@ export function createApp() {
       }),
     )
 
-    // Stamp request start time for metrics, and pick up the request id
+    // Stamp request start time for metrics/access logs, and pick up the request id
     // (client-sent X-Request-Id, or a fresh one) for tracing
     .addHooks("onRequest", (ctx) => {
       ctx.set("_start", Date.now());
-      ctx.set(REQUEST_ID_CTX_KEY, resolveRequestId(ctx.req.headers.get(REQUEST_ID_HEADER)));
+      const requestId =
+        getLogContext()?.requestId ?? resolveRequestId(ctx.req.headers.get(REQUEST_ID_HEADER));
+      ctx.set(REQUEST_ID_CTX_KEY, requestId);
     })
 
     // Echo the request id back so client and server can correlate the request
@@ -67,13 +67,30 @@ export function createApp() {
       return res;
     })
 
-    // Prometheus metrics
+    // Prometheus metrics & structured access log
     .addHooks("onSend", async (ctx, res): Promise<undefined> => {
       if (!res) return;
-      const duration = (Date.now() - (ctx.get<number>("_start") ?? Date.now())) / 1000;
-      const path = metricsPath(ctx.req.url);
-      httpRequestsCounter.labels(ctx.req.method, path, res.status.toString()).inc();
-      httpResponseTime.labels(ctx.req.method, path, res.status.toString()).observe(duration);
+      const durationMs = Date.now() - (ctx.get<number>("_start") ?? Date.now());
+      const path = sanitizePath(ctx.req.url);
+      const status = res.status;
+      httpRequestsCounter.labels(ctx.req.method, path, status.toString()).inc();
+      httpResponseTime.labels(ctx.req.method, path, status.toString()).observe(durationMs / 1000);
+
+      const accessFields = {
+        method: ctx.req.method,
+        path,
+        status,
+        duration_ms: durationMs,
+      };
+      if (status >= 500) {
+        logger.error(accessFields, "http request");
+      } else if (status >= 400) {
+        logger.warn(accessFields, "http request");
+      } else if (path === "/metrics" || path === "/health") {
+        logger.debug(accessFields, "http request");
+      } else {
+        logger.info(accessFields, "http request");
+      }
     })
 
     // Security headers
@@ -100,6 +117,14 @@ export function createApp() {
   app.sub("/api/v1/link/*", diesel_link_router);
   app.sub("/api/v1/file/*", diesel_file_router);
   app.sub("/api/v1/lock/*", diesel_app_lock_router);
+
+  // Wrap app.fetch so every log emitted during a request shares the same
+  // AsyncLocalStorage context (requestId + authenticated userId).
+  const originalFetch = app.fetch.bind(app);
+  app.fetch = ((req: Request, ...rest: unknown[]) => {
+    const requestId = resolveRequestId(req.headers.get(REQUEST_ID_HEADER));
+    return runWithLogContext({ requestId }, () => (originalFetch as any)(req, ...rest));
+  }) as typeof app.fetch;
 
   return app;
 }

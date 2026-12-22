@@ -9,6 +9,7 @@ import {
 } from "../../zod/schema";
 import { UserWithPlan } from "../../interface/user.interface";
 import { mustGet } from "../../utils/mustGet";
+import { logger } from "../../utils/logger";
 
 export default class DieselLinkController {
   private static instance: DieselLinkController;
@@ -37,7 +38,7 @@ export default class DieselLinkController {
       const apiResponse: any = await this.linkService.GenerateLinkForUpload(user, result.data);
       return c.json(apiResponse.data, apiResponse.statusCode);
     } catch (error) {
-      console.error("Error generating link:", error);
+      logger.error({ err: error }, "Error generating link");
       return handleErrorResponse(c, error);
     }
   };
@@ -57,7 +58,7 @@ export default class DieselLinkController {
         200,
       );
     } catch (error) {
-      console.error("Error fetching user links:", error);
+      logger.error({ err: error }, "Error fetching user links");
       return handleErrorResponse(c, error);
     }
   };
@@ -69,7 +70,7 @@ export default class DieselLinkController {
       await this.linkService.validateLink(token);
       return c.json({ message: "Link is valid" }, 200);
     } catch (error) {
-      console.error("Error validating link:", error);
+      logger.error({ err: error }, "Error validating link");
       return handleErrorResponse(c, error);
     }
   };
@@ -81,7 +82,7 @@ export default class DieselLinkController {
       const apiResponse: any = await this.linkService.deleteLink(link, userId);
       return c.json(apiResponse.message, apiResponse.statusCode);
     } catch (error) {
-      console.error("Error deleting link:", error);
+      logger.error({ err: error }, "Error deleting link");
       return handleErrorResponse(c, error);
     }
   };
@@ -98,7 +99,7 @@ export default class DieselLinkController {
       const apiResponse: any = await this.linkService.bulkDeleteLinks(result.data.ids, user.id);
       return c.json(apiResponse.data, apiResponse.statusCode);
     } catch (error) {
-      console.error("Error bulk deleting links:", error);
+      logger.error({ err: error }, "Error bulk deleting links");
       return handleErrorResponse(c, error);
     }
   };
@@ -120,7 +121,7 @@ export default class DieselLinkController {
       const apiResponse: any = await this.linkService.updateLink(linkId, user, parsed.data);
       return c.json(apiResponse, apiResponse.statusCode);
     } catch (error) {
-      console.error("Error updating link:", error);
+      logger.error({ err: error }, "Error updating link");
       return handleErrorResponse(c, error);
     }
   };
@@ -131,7 +132,7 @@ export default class DieselLinkController {
       const apiResponse: any = await this.linkService.getLinksCount(user.id);
       return c.json(apiResponse.data, apiResponse.statusCode);
     } catch (error) {
-      console.error("Error getting links count:", error);
+      logger.error({ err: error }, "Error getting links count");
       return handleErrorResponse(c, error);
     }
   };

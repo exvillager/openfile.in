@@ -27,6 +27,7 @@ import {
   getCachedUserId,
   setCachedUserId,
 } from "../utils/user-cache";
+import { logger, setLogContext } from "../utils/logger";
 
 export class DieselMiddlewares {
   private static instance: DieselMiddlewares;
@@ -81,8 +82,9 @@ export class DieselMiddlewares {
       }
 
       c.set("user", user);
+      setLogContext({ userId: user.id });
     } catch (error: any) {
-      console.error("JWT verification error:", error?.message);
+      logger.warn({ err: error }, "JWT verification failed");
       let errMsg = "Invalid token";
       if (error.name === "TokenExpiredError") {
         errMsg = "Token expired";
@@ -130,7 +132,7 @@ export class DieselMiddlewares {
       return;
     } catch (error: any) {
       if (error.name === "HTTPException") throw error;
-      console.error("Internal error in UploadRateLimit:", error);
+      logger.error({ err: error }, "Internal error in UploadRateLimit");
       throw new HTTPException(500, { message: "Internal Server Error in rate limit upload" });
     }
   };
@@ -148,7 +150,7 @@ export class DieselMiddlewares {
       ctx.set("link", link);
     } catch (error: any) {
       if (error.name === "HTTPException") throw error;
-      console.error("Internal Server Error in validate token ", error);
+      logger.error({ err: error }, "Internal error in validateToken");
       throw new HTTPException(500, { message: "Internal Server Error in validate token" });
     }
   };
@@ -174,7 +176,7 @@ export class DieselMiddlewares {
       try {
         result = Number(await redis.eval(script, 1, redisKey, maxUploads, ttl, expireAfterFirst));
       } catch (err) {
-        console.error("Redis error:", err);
+        logger.error({ err, linkId: link.id }, "Redis eval error in validateLinkAccess");
         result = 0;
       }
 
@@ -195,7 +197,7 @@ export class DieselMiddlewares {
       c.set("fileSize", fileSize);
     } catch (error: any) {
       if (error?.name === "HTTPException") throw error;
-      console.error("validateLinkAccess error:", error);
+      logger.error({ err: error }, "validateLinkAccess error");
       throw new HTTPException(500, {
         res: c.json({ error: "Internal Server Error in validateLinkAccess" }, 500),
       });
@@ -220,6 +222,7 @@ export class DieselMiddlewares {
       if (!user) throw new HTTPException(401, { message: "Unauthorized: User not found" });
 
       c.set("user", user);
+      setLogContext({ userId: user.id });
     } catch (error: any) {
       if (error?.name === "HTTPException") throw error;
       throw new HTTPException(401, { message: "Unauthorized", cause: error?.message });
@@ -260,6 +263,7 @@ export class DieselMiddlewares {
       if (!user) throw new HTTPException(401, { message: "Unauthorized: User not found" });
 
       c.set("user", user);
+      setLogContext({ userId: user.id });
     } catch (error: any) {
       if (error?.name === "HTTPException") throw error;
       throw new HTTPException(401, { message: "Unauthorized", cause: error?.message });
@@ -292,6 +296,7 @@ export class DieselMiddlewares {
       }
 
       c.set("userId", decoded.id);
+      setLogContext({ userId: decoded.id as string });
       c.set("userLinks", links);
       c.set("pagination", { limit, page });
     } catch (error: any) {
@@ -317,6 +322,7 @@ export class DieselMiddlewares {
       if (!link) throw new HTTPException(404, { message: "Not Found" });
 
       c.set("userId", decoded.id);
+      setLogContext({ userId: decoded.id as string });
       c.set("link", link);
     } catch (error: any) {
       if (error?.name === "HTTPException") throw error;
@@ -360,6 +366,7 @@ export class DieselMiddlewares {
       );
       if (!link) throw new HTTPException(404, { message: "No files found or unauthorized access" });
 
+      setLogContext({ userId: decoded.id as string });
       c.set("files", link.files);
       c.set("fileCounts", link.counts);
       c.set("pagination", { page, limit });

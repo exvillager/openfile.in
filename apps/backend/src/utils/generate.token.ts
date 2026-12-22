@@ -1,5 +1,6 @@
 import * as jwt from "jsonwebtoken";
 import { User } from "../interface/user.interface";
+import { logger } from "./logger";
 
 // Same as ms's StringValue, taken from jsonwebtoken so we don't depend on @types/ms being hoisted.
 type StringValue = Extract<jwt.SignOptions["expiresIn"], string>;
@@ -13,7 +14,7 @@ export const generateAccessAndRefreshToken = async (
 
     return { accessToken, refreshToken };
   } catch (error) {
-    console.log("error while generating refresh and access token", error);
+    logger.error({ err: error }, "Error generating access and refresh tokens");
     throw {
       status: 500,
       message: "Something went wrong while generating refresh and access token",

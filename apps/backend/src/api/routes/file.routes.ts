@@ -1,9 +1,7 @@
 import { Diesel } from "diesel-core";
-import { logger } from "diesel-core/logger";
 import { diesel_file_controller, dieselMiddleware } from "@/container";
 
 export const diesel_file_router = new Diesel({ errorFormat: "json" });
-diesel_file_router.useLogger(logger);
 
 diesel_file_router
   .get(

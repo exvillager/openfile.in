@@ -4,6 +4,7 @@ import { FileListOptions, ILinkRepo } from "@/interface/link.interface";
 import { files, links, users } from "@/db/schema";
 import { ONE_DAY } from "@/service/link.service";
 import { DrizzleClient } from "./user.drizzle";
+import { logger } from "@/utils/logger";
 
 export class LinkRepositoryDrizzle implements ILinkRepo {
   private static instance: LinkRepositoryDrizzle;
@@ -69,7 +70,7 @@ export class LinkRepositoryDrizzle implements ILinkRepo {
       .returning();
 
     if (!createdLink) {
-      console.log("failed to generate link");
+      logger.error({ userId }, "Failed to generate link");
       return [null, null];
     }
 
@@ -84,7 +85,7 @@ export class LinkRepositoryDrizzle implements ILinkRepo {
       .where(eq(users.id, userId))
       .returning();
     if (!updatedUser) {
-      console.log("failed to update user ", userId);
+      logger.error({ userId, linkId: createdLink.id }, "Failed to update user link count");
       return [createdLink, null];
     }
 
@@ -208,7 +209,7 @@ export class LinkRepositoryDrizzle implements ILinkRepo {
     });
 
     if (!link) {
-      console.log("could not find link ");
+      logger.warn({ linkId, userId }, "Could not find link for file listing");
       return null;
     }
 

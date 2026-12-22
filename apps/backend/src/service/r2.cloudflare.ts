@@ -10,6 +10,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getKey } from "../utils/helper";
 import { Upload } from "@aws-sdk/lib-storage";
 import { UPLOAD_URL_TTL } from "../../constant";
+import { logger } from "../utils/logger";
 
 export class R2StorageService implements IStorage {
   private client: any;
@@ -129,12 +130,12 @@ export class R2StorageService implements IStorage {
       );
 
       if (res.Errors && res.Errors.length > 0) {
-        console.warn("S3 deletion errors:", res.Errors);
+        logger.warn({ errors: res.Errors }, "R2 deletion errors");
         return false;
       }
       return true;
     } catch (error) {
-      console.log("error while deleting files from R2", error);
+      logger.error({ err: error }, "Error while deleting files from R2");
       return false;
     }
   }

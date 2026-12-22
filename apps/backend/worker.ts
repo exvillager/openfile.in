@@ -1,6 +1,7 @@
 import { redis } from "@/config/redis";
 import { cleanupService } from "@/container";
 import { startServer } from "./serve";
+import { logger } from "@/utils/logger";
 
 export async function pushPendingFilesToQueue() {
   await cleanupService.requeuePendingAndFailedFiles();
@@ -24,15 +25,13 @@ cleanupService.runAbondonedFilesCleanupInterval(
 // 3. Instant recovery check on server boot
 cleanupService
   .requeuePendingAndFailedFiles()
-  .catch((err) => console.error("[Recovery] Failed initial requeue on startup:", err));
+  .catch((err) => logger.error({ err }, "Failed initial requeue on startup"));
 
 cleanupService
   .cleanAbondonedExpiredFiles()
-  .catch((err) =>
-    console.error("[Cleanup] Failed initial abondoned files cleanup on startup:", err),
-  );
+  .catch((err) => logger.error({ err }, "Failed initial abandoned files cleanup on startup"));
 
 startServer().catch((err) => {
-  console.error("[Server] Failed to start:", err);
+  logger.error({ err }, "Server failed to start");
   process.exit(1);
 });
