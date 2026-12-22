@@ -34,6 +34,30 @@ function sanitizePath(rawUrl: string): string {
   );
 }
 
+function applyResponseHeaders(res: Response, requestId: string): Response {
+  const setHeaders = (headers: Headers) => {
+    headers.set(REQUEST_ID_HEADER, requestId);
+    headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
+    headers.set("X-Frame-Options", "DENY");
+    headers.set("Referrer-Policy", "no-referrer");
+    headers.set("X-XSS-Protection", "0");
+    headers.set("X-Content-Type-Options", "nosniff");
+  };
+
+  try {
+    setHeaders(res.headers);
+    return res;
+  } catch {
+    const headers = new Headers(res.headers);
+    setHeaders(headers);
+    return new Response(res.body, {
+      status: res.status,
+      statusText: res.statusText,
+      headers,
+    });
+  }
+}
+
 export function createApp() {
   const app = new Diesel({});
 
@@ -50,58 +74,11 @@ export function createApp() {
       }),
     )
 
-    // Stamp request start time for metrics/access logs, and pick up the request id
-    // (client-sent X-Request-Id, or a fresh one) for tracing
+    // Make request id available via ctx for any route/middleware that reads it
     .addHooks("onRequest", (ctx) => {
-      ctx.set("_start", Date.now());
       const requestId =
         getLogContext()?.requestId ?? resolveRequestId(ctx.req.headers.get(REQUEST_ID_HEADER));
       ctx.set(REQUEST_ID_CTX_KEY, requestId);
-    })
-
-    // Echo the request id back so client and server can correlate the request
-    .addHooks("onSend", async (ctx, res) => {
-      if (!res) return;
-      const requestId = ctx.get<string>(REQUEST_ID_CTX_KEY);
-      if (requestId) res.headers.set(REQUEST_ID_HEADER, requestId);
-      return res;
-    })
-
-    // Prometheus metrics & structured access log
-    .addHooks("onSend", async (ctx, res): Promise<undefined> => {
-      if (!res) return;
-      const durationMs = Date.now() - (ctx.get<number>("_start") ?? Date.now());
-      const path = sanitizePath(ctx.req.url);
-      const status = res.status;
-      httpRequestsCounter.labels(ctx.req.method, path, status.toString()).inc();
-      httpResponseTime.labels(ctx.req.method, path, status.toString()).observe(durationMs / 1000);
-
-      const accessFields = {
-        method: ctx.req.method,
-        path,
-        status,
-        duration_ms: durationMs,
-      };
-      if (status >= 500) {
-        logger.error(accessFields, "http request");
-      } else if (status >= 400) {
-        logger.warn(accessFields, "http request");
-      } else if (path === "/metrics" || path === "/health") {
-        logger.debug(accessFields, "http request");
-      } else {
-        logger.info(accessFields, "http request");
-      }
-    })
-
-    // Security headers
-    .addHooks("onSend", async (_ctx, res) => {
-      if (!res) return;
-      res.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
-      res.headers.set("X-Frame-Options", "DENY");
-      res.headers.set("Referrer-Policy", "no-referrer");
-      res.headers.set("X-XSS-Protection", "0");
-      res.headers.set("X-Content-Type-Options", "nosniff");
-      return res;
     })
 
     // Health & monitoring
@@ -118,12 +95,56 @@ export function createApp() {
   app.sub("/api/v1/file/*", diesel_file_router);
   app.sub("/api/v1/lock/*", diesel_app_lock_router);
 
-  // Wrap app.fetch so every log emitted during a request shares the same
-  // AsyncLocalStorage context (requestId + authenticated userId).
+  // Wrap app.fetch so every request runs in an AsyncLocalStorage context
+  // (`requestId` + `userId`), and every response—including sub-routers,
+  // middleware rejections, HTTPExceptions, and 404s—gets headers, metrics,
+  // and a structured access log.
   const originalFetch = app.fetch.bind(app);
   app.fetch = ((req: Request, ...rest: unknown[]) => {
     const requestId = resolveRequestId(req.headers.get(REQUEST_ID_HEADER));
-    return runWithLogContext({ requestId }, () => (originalFetch as any)(req, ...rest));
+    const start = Date.now();
+
+    return runWithLogContext({ requestId }, async () => {
+      let res: Response;
+      try {
+        res = await (originalFetch as any)(req, ...rest);
+      } catch (err) {
+        const durationMs = Date.now() - start;
+        const path = sanitizePath(req.url);
+        httpRequestsCounter.labels(req.method, path, "500").inc();
+        httpResponseTime.labels(req.method, path, "500").observe(durationMs / 1000);
+        logger.error(
+          { err, method: req.method, path, status: 500, duration_ms: durationMs },
+          "http request",
+        );
+        throw err;
+      }
+
+      const durationMs = Date.now() - start;
+      const path = sanitizePath(req.url);
+      const status = res.status;
+
+      httpRequestsCounter.labels(req.method, path, status.toString()).inc();
+      httpResponseTime.labels(req.method, path, status.toString()).observe(durationMs / 1000);
+
+      const accessFields = {
+        method: req.method,
+        path,
+        status,
+        duration_ms: durationMs,
+      };
+      if (status >= 500) {
+        logger.error(accessFields, "http request");
+      } else if (status >= 400) {
+        logger.warn(accessFields, "http request");
+      } else if (path === "/metrics") {
+        logger.debug(accessFields, "http request");
+      } else {
+        logger.info(accessFields, "http request");
+      }
+
+      return applyResponseHeaders(res, requestId);
+    });
   }) as typeof app.fetch;
 
   return app;
