@@ -1,10 +1,8 @@
 import { ContextType, Diesel } from "diesel-core";
-import { logger } from "diesel-core/logger";
 import { dieselAuthController, dieselMiddleware } from "@/container";
 import { authRateLimit } from "@/utils/rate-limit";
 
 export const diesel_auth_router = new Diesel();
-diesel_auth_router.useLogger(logger);
 
 diesel_auth_router
   .get("/", (c: ContextType) => {

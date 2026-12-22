@@ -1,5 +1,6 @@
 import { Registry, Gauge, Counter, Histogram } from "prom-client";
 import * as os from "os";
+import { logger } from "@/utils/logger";
 
 // Create registry
 const registry = new Registry();
@@ -63,8 +64,13 @@ const computeMetrics = (time = 30 * 1000) => {
     const start = Date.now();
     setTimeout(() => eventLoopLagGauge.set(Date.now() - start), 0);
 
-    console.log(
-      `[Metrics] CPU:${cpuLoad.toFixed(2)} RSS:${(mem.rss / 1024 / 1024).toFixed(2)}MB HeapUsed:${(mem.heapUsed / 1024 / 1024).toFixed(2)}MB`,
+    logger.debug(
+      {
+        cpuLoad: Number(cpuLoad.toFixed(2)),
+        rssMb: Number((mem.rss / 1024 / 1024).toFixed(2)),
+        heapUsedMb: Number((mem.heapUsed / 1024 / 1024).toFixed(2)),
+      },
+      "Process metrics snapshot",
     );
   };
 

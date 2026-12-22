@@ -8,6 +8,7 @@ import {
   IFileRepo,
 } from "@/interface/file.interface";
 import { DrizzleClient } from "./user.drizzle";
+import { logger } from "@/utils/logger";
 
 export class FileRepositoryDrizzle implements IFileRepo {
   private static instance: FileRepositoryDrizzle;
@@ -93,7 +94,7 @@ export class FileRepositoryDrizzle implements IFileRepo {
       .returning();
 
     if (!updatedLink) {
-      console.log("failed to update link");
+      logger.error({ linkId, userId }, "Failed to update link uploadCount");
       return [confirmedFile, null];
     }
 

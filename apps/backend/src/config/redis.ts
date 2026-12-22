@@ -1,4 +1,5 @@
 import Redis from "ioredis";
+import { logger } from "@/utils/logger";
 
 class RedisClient {
   private static instance: Redis;
@@ -10,13 +11,8 @@ class RedisClient {
         ? new Redis(process.env.REDIS_URL, { maxRetriesPerRequest: null })
         : new Redis({ maxRetriesPerRequest: null });
 
-      RedisClient.instance.set("animal", "cat");
-      RedisClient.instance.get("animal").then((result) => {
-        console.log("Test value:", result);
-      });
-
-      RedisClient.instance.once("connect", () => console.log("Redis connected"));
-      RedisClient.instance.once("error", (err) => console.error("Redis Error:", err));
+      RedisClient.instance.once("connect", () => logger.info("Redis connected"));
+      RedisClient.instance.once("error", (err) => logger.error({ err }, "Redis error"));
     }
 
     return RedisClient.instance;

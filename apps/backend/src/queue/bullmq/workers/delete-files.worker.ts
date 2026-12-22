@@ -5,6 +5,7 @@ import { createDBClient } from "../../../config/db";
 import { DrizzleClient } from "../../../repository/drizzle-repo/user.drizzle";
 import { deletedFiles } from "../../../db";
 import { and, eq, sql } from "drizzle-orm";
+import { logger } from "@/utils/logger";
 
 interface FileItem {
   id: string;
@@ -42,7 +43,7 @@ export async function deleteFiles(files: FileItem[], linkId: string) {
         throw new Error(`Storage delete failed for ${file.url}`);
       }
       redis.del(`signed-url:${file.id}`).catch((err) => {
-        console.error(`Failed to delete redis cache for file ${file.id}:`, err);
+        logger.error({ err, fileId: file.id, linkId }, "Failed to delete redis cache for file");
       });
       updatePromises.push(
         db

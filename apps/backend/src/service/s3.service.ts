@@ -12,6 +12,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getKey } from "../utils/helper";
 import { extractKeyFromUrl, IStorage } from "../interface/storage.interface";
 import { UPLOAD_URL_TTL } from "../../constant";
+import { logger } from "../utils/logger";
 
 export class S3Service implements IStorage {
   private client: S3Client;
@@ -98,12 +99,12 @@ export class S3Service implements IStorage {
       });
       return { url, key };
     } catch (error) {
-      console.error("Error generating presigned upload URL:", error);
+      logger.error({ err: error }, "Error generating presigned upload URL");
     }
   }
 
   deleteFiles = async (files: { id: string; url: string }[]) => {
-    console.log("called s3 deleted method ", this.name());
+    logger.debug({ storage: this.name(), count: files.length }, "Deleting files from S3");
     if (files.length === 0) return;
 
     const objects = files.map((f) => ({
@@ -119,12 +120,12 @@ export class S3Service implements IStorage {
       );
 
       if (res.Errors && res.Errors.length > 0) {
-        console.warn("S3 deletion errors:", res.Errors);
+        logger.warn({ errors: res.Errors }, "S3 deletion errors");
         return false;
       }
       return true;
     } catch (error) {
-      console.log("error while deleting files from s3", error);
+      logger.error({ err: error }, "Error while deleting files from S3");
       return false;
     }
   };

@@ -10,6 +10,7 @@ import { User } from "../../interface/user.interface";
 import { cacheService } from "@/container";
 import { verifyToken } from "../../utils/jwt";
 import { invalidateUserCache } from "../../utils/user-cache";
+import { logger } from "../../utils/logger";
 
 export class DieselAuthController {
   private static instance: DieselAuthController;
@@ -64,9 +65,8 @@ export class DieselAuthController {
       set_cookie({ c, accessToken, refreshToken });
       return c.json(apiResponse.data, apiResponse.statusCode);
     } catch (error) {
-      console.error("Signup error:", (error as { message?: string })?.message ?? error);
+      logger.error({ err: error }, "Signup error");
       throw new HTTPException(500, { res: handleErrorResponse(c, error) });
-      return handleErrorResponse(c, error);
     }
   };
 
@@ -85,9 +85,8 @@ export class DieselAuthController {
       set_cookie({ c, accessToken, refreshToken });
       return c.json(apiResponse.data, apiResponse.statusCode);
     } catch (error) {
-      console.error("Login error:", error instanceof Error ? error.message : error);
+      logger.error({ err: error }, "Login error");
       throw new HTTPException(500, { res: handleErrorResponse(c, error) });
-      return handleErrorResponse(c, error);
     }
   };
 
@@ -107,9 +106,8 @@ export class DieselAuthController {
       c.setCookie("refreshToken", "", refreshTokenOptions as any);
       return c.json({ message: "User logged out successfully" });
     } catch (error) {
-      console.error("Logout error:", error instanceof Error ? error.message : error);
+      logger.error({ err: error }, "Logout error");
       throw new HTTPException(500, { res: handleErrorResponse(c, error) });
-      return handleErrorResponse(c, error);
     }
   };
 
@@ -118,9 +116,8 @@ export class DieselAuthController {
       const user = mustGet<User>(c, "user");
       return c.json({ user });
     } catch (error) {
-      console.error("check auth error:", error instanceof Error ? error.message : error);
+      logger.error({ err: error }, "Check auth error");
       throw new HTTPException(500, { res: handleErrorResponse(c, error) });
-      return handleErrorResponse(c, error);
     }
   };
 

@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import * as schema from "@/db/index.js";
 import { getHashedPassword } from "@/utils/hash.password";
 import { uuidv7 } from "uuidv7";
+import { logger } from "@/utils/logger";
 
 export type DrizzleClient = ReturnType<typeof drizzle<typeof schema>>;
 
@@ -62,7 +63,7 @@ export default class UserRepositoryDrizzle implements IUserRepository {
         })
         .returning();
       if (!newUser) {
-        console.error("Failed to insert new User.");
+        logger.error("Failed to insert new user");
         return null;
       }
 
@@ -77,12 +78,12 @@ export default class UserRepositoryDrizzle implements IUserRepository {
         })
         .returning();
       if (!newSubscription) {
-        console.error("Failed to insert new subscription.");
+        logger.error({ userId: newUser.id }, "Failed to insert new subscription");
         return null;
       }
       return newUser;
     } catch (error) {
-      console.error("Database error during createUser:", error);
+      logger.error({ err: error }, "Database error during createUser");
       return null;
     }
   }

@@ -1,4 +1,5 @@
 // Spawns and babysits the server worker processes: restarts one that dies, forwards stop signals.
+import { logger } from "@/utils/logger";
 
 // A `bun build --compile` binary re-runs itself; under `bun index.ts` we re-run bun with the script.
 const compiled = Bun.main.startsWith("/$bunfs");
@@ -19,8 +20,9 @@ export function runSupervisor(count: number) {
           if (children.size === 0) process.exit(0);
           return;
         }
-        console.error(
-          `[Supervisor] worker ${id} exited (code=${code}, signal=${signal}); restarting in 1s`,
+        logger.error(
+          { workerId: id, code, signal },
+          "Worker exited unexpectedly; restarting in 1s",
         );
         setTimeout(() => !stopping && start(id), 1000);
       },
@@ -39,6 +41,6 @@ export function runSupervisor(count: number) {
   process.on("SIGTERM", () => stop("SIGTERM"));
   process.on("SIGINT", () => stop("SIGINT"));
 
-  console.log(`[Supervisor] starting ${count} workers`);
+  logger.info({ count, pid: process.pid }, "Supervisor starting workers");
   for (let i = 0; i < count; i++) start(i);
 }

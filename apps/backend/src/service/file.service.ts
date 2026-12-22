@@ -12,6 +12,7 @@ import { ILinkRepo, Link } from "../interface/link.interface";
 import { IDeleteFileRepo } from "../interface/delete-file.interface";
 import { enqueueFileDeletes } from "../queue/bullmq/queue/delete-files.queue";
 import { PENDING_UPLOAD_GRACE, UPLOAD_URL_TTL } from "../../constant";
+import { logger } from "../utils/logger";
 
 export default class FileService implements IFileService {
   private static instance: FileService;
@@ -190,7 +191,7 @@ export default class FileService implements IFileService {
 
     // 4. Safely clear redis cache
     redis.del(`signed-url:${file.id}`).catch((err) => {
-      console.error(`Failed to delete redis cache for file ${file.id}:`, err);
+      logger.error({ err, fileId: file.id }, "Failed to delete redis cache for file");
     });
 
     return new ApiResponse(200, "File deleted successfully", {});

@@ -8,6 +8,7 @@ import { ICache } from "../interface/cache.interface";
 import { IFileRepo } from "../interface/file.interface";
 import { redis } from "../config/redis";
 import { MAX_DELETE_ATTEMPTS } from "../../constant";
+import { logger } from "../utils/logger";
 
 export default class CleanupService {
   private static instance: CleanupService;
@@ -52,14 +53,14 @@ export default class CleanupService {
     });
 
     if (!acquired) {
-      console.warn(`[Cleanup] Skipped: '${lockName}' is already in progress by another instance.`);
+      logger.warn({ lockName }, "Cleanup task skipped: lock already held by another instance");
       return;
     }
 
     try {
       await fn();
     } catch (error) {
-      console.error(`[Cleanup] Error in guarded execution for '${lockName}':`, error);
+      logger.error({ err: error, lockName }, "Error in guarded cleanup execution");
     } finally {
       await this.cache.del(lockKey);
     }
@@ -150,7 +151,7 @@ export default class CleanupService {
   };
 
   public run_delete_file_worker = () => {
-    console.log("\nStarting delete file worker\n");
+    logger.info("Starting delete file worker");
     new Worker(
       "delete-queue",
       async (job: Job) => {
@@ -159,7 +160,7 @@ export default class CleanupService {
           const { linkId, files } = data;
           await deleteFiles(files, linkId);
         } catch (error) {
-          console.log("File deletion failed", error);
+          logger.error({ err: error, jobId: job.id }, "File deletion job failed");
         }
       },
       {
@@ -188,12 +189,13 @@ export default class CleanupService {
     try {
       const capped = await this.deletedFileRepo.countRetryCapped(MAX_DELETE_ATTEMPTS);
       if (capped > 0) {
-        console.warn(
-          `[Recovery] ${capped} deleted files failed ${MAX_DELETE_ATTEMPTS}+ times and are no longer retried (status FAILED).`,
+        logger.warn(
+          { cappedCount: capped, maxAttempts: MAX_DELETE_ATTEMPTS },
+          "Deleted files reached retry cap and are no longer retried",
         );
       }
     } catch (error) {
-      console.error("[Recovery] Error counting retry-capped files:", error);
+      logger.error({ err: error }, "Error counting retry-capped files");
     }
   };
 
@@ -202,7 +204,7 @@ export default class CleanupService {
       let total = await this.deletedFileRepo.findExpiredLinkCount(status, maxAttempts);
       if (total === 0) return;
 
-      console.log(`[Recovery] Found ${total} ${status} deleted files.`);
+      logger.info({ status, total }, "Found deleted files to requeue");
       let offset = 0;
       const BATCH_SIZE = 100;
 
@@ -230,10 +232,10 @@ export default class CleanupService {
 
         total = total - limit;
         offset = offset + limit;
-        console.log(`[Recovery] Requeued ${files.length} ${status} deleted files.`);
+        logger.info({ status, count: files.length }, "Requeued deleted files");
       }
     } catch (error) {
-      console.error(`[Recovery] Error requeuing ${status} files:`, error);
+      logger.error({ err: error, status }, "Error requeuing deleted files");
     }
   };
 
@@ -273,16 +275,16 @@ export default class CleanupService {
           // Now delete the Actual file Object. Not awaited: the deletedFile rows above
           // are the source of truth, and the recovery sweep requeues them if this fails.
           enqueueFileDeletes(linkId, groupedFiles).catch((err) =>
-            console.error("[Cleanup] Enqueue failed, recovery will retry:", err),
+            logger.error({ err, linkId }, "Cleanup enqueue failed, recovery will retry"),
           );
         }
 
-        console.log(`[Cleanup] Removed ${abondonedFiles.length} abondoned files.`);
+        logger.info({ count: abondonedFiles.length }, "Removed abandoned pending files");
 
         if (abondonedFiles.length < BATCH_SIZE) break;
       }
     } catch (error) {
-      console.error("Error while cleaning abondoned files:", error);
+      logger.error({ err: error }, "Error while cleaning abandoned files");
     }
   };
 
@@ -314,7 +316,10 @@ export default class CleanupService {
               // Not awaited: an enqueue failure must not stop the link being deleted
               // (that re-inserts the deletedFile rows next tick). Recovery requeues them.
               enqueueFileDeletes(link.id, files).catch((err) =>
-                console.error("[Cleanup] Enqueue failed, recovery will retry:", err),
+                logger.error(
+                  { err, linkId: link.id },
+                  "Cleanup enqueue failed, recovery will retry",
+                ),
               );
             }
 
@@ -324,10 +329,10 @@ export default class CleanupService {
 
         totalLinks = totalLinks - limit;
         offset = offset + limit;
-        console.log(`Remaining expired links: ${totalLinks}`);
+        logger.info({ remaining: totalLinks }, "Cleaned up expired links batch");
       }
     } catch (error) {
-      console.error("Error while cleaning up expired links:", error);
+      logger.error({ err: error }, "Error while cleaning up expired links");
     }
   };
 }

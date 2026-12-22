@@ -1,6 +1,7 @@
 import { ICache } from "../interface/cache.interface";
 import { UserWithPlan } from "../interface/user.interface";
 import { USER_CACHE_TTL } from "../../constant";
+import { logger } from "./logger";
 
 // Centralised keys + helpers for caching authenticated user lookups in Redis.
 //
@@ -31,7 +32,7 @@ async function safeGet(cache: ICache, key: string): Promise<string | null> {
     return await cache.get(key);
   } catch (err) {
     // Cache must never break auth — fall back to the DB on any Redis error.
-    console.error("user-cache get error:", key, err);
+    logger.error({ err, key }, "user-cache get error");
     return null;
   }
 }
@@ -40,7 +41,7 @@ async function safeSet(cache: ICache, key: string, value: unknown): Promise<void
   try {
     await cache.set(key, JSON.stringify(value), USER_CACHE_TTL);
   } catch (err) {
-    console.error("user-cache set error:", key, err);
+    logger.error({ err, key }, "user-cache set error");
   }
 }
 
@@ -90,6 +91,6 @@ export async function invalidateUserCache(cache: ICache, id: string): Promise<vo
   try {
     await Promise.all([cache.del(planKey(id)), cache.del(idKey(id))]);
   } catch (err) {
-    console.error("user-cache invalidate error:", id, err);
+    logger.error({ err, userId: id }, "user-cache invalidate error");
   }
 }

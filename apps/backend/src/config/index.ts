@@ -12,6 +12,7 @@ export const CONFIG = {
   // SERVER
   PORT: get_env("PORT"),
   NODE_ENV: get_env("NODE_ENV"),
+  PINO_LOG_LEVEL: get_env("PINO_LOG_LEVEL"),
   GOOGLE_CLIENT_ID: get_env("GOOGLE_CLIENT_ID"),
   CORS_ORIGINS: get_or_throw_env("CORS_ORIGIN"),
 
