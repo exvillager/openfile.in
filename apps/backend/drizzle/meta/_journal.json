@@ -43,6 +43,13 @@
       "when": 1797151425326,
       "tag": "0005_chunky_living_tribunal",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798549817521,
+      "tag": "0006_keen_thaddeus_ross",
+      "breakpoints": true
     }
   ]
 }
