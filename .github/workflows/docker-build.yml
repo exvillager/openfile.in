@@ -1,12 +1,8 @@
 name: Backend Docker build
 
+# PRs only: on push to main, api-deploy.yml builds the same image (and refreshes
+# the main-scoped GHA layer cache these PR builds read from).
 on:
-  push:
-    branches: [main]
-    paths:
-      - "apps/backend/**"
-      - "package.json"
-      - "bun.lock"
   pull_request:
     branches: [main]
     paths:
