@@ -210,7 +210,13 @@ export interface ILinkRepo {
 
   expired_link_count(): Promise<number>;
 
-  find_expired_links(limit: number, offset: number): Promise<(Link & { files: FileRow[] })[]>;
+  find_expired_links(
+    limit: number,
+    afterId?: string,
+    now?: Date,
+  ): Promise<{ id: string; files: { id: string; url: string }[] }[]>;
+
+  delete_links_by_ids(ids: string[]): Promise<{ id: string }[]>;
 }
 
 export interface ILinkService {

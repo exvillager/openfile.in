@@ -1,4 +1,19 @@
-import { and, asc, count, desc, eq, ilike, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  ilike,
+  inArray,
+  isNull,
+  lt,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { FileListOptions, ILinkRepo } from "@/interface/link.interface";
 import { files, links, users } from "@/db/schema";
@@ -292,15 +307,21 @@ export class LinkRepositoryDrizzle implements ILinkRepo {
     return result;
   }
 
-  async find_expired_links(limit: number, offset: number) {
-    const result = await this.client.query.links.findMany({
-      where: lt(links.expiresAt, new Date()),
-      with: {
-        files: true,
-      },
-      limit: limit,
-      offset: offset,
+  // Keyset-paginated by id: the caller deletes each page, which would shift an OFFSET
+  // window and skip rows. Only the columns the cleanup needs.
+  async find_expired_links(limit: number, afterId?: string, now: Date = new Date()) {
+    const expired = lt(links.expiresAt, now);
+    return this.client.query.links.findMany({
+      columns: { id: true },
+      where: afterId ? and(expired, gt(links.id, afterId)) : expired,
+      with: { files: { columns: { id: true, url: true } } },
+      orderBy: asc(links.id),
+      limit,
     });
-    return result;
+  }
+
+  async delete_links_by_ids(ids: string[]) {
+    if (ids.length === 0) return [];
+    return this.client.delete(links).where(inArray(links.id, ids)).returning({ id: links.id });
   }
 }

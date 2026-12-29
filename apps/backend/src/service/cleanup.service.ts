@@ -292,47 +292,53 @@ export default class CleanupService {
    * Sweeps database for expired links, records files into deleted_files, enqueues the file deletes, and deletes link.
    */
   public cleanupExpiredLinks = async () => {
+    const BATCH_SIZE = 50;
+    // Fixed cutoff so links that expire mid-run don't keep extending it.
+    const now = new Date();
+    let afterId: string | undefined;
+    let cleaned = 0;
+
     try {
-      let totalLinks = await this.linkRepository.expired_link_count();
+      while (true) {
+        const expiredLinks = await this.linkRepository.find_expired_links(BATCH_SIZE, afterId, now);
+        if (expiredLinks.length === 0) break;
+        afterId = expiredLinks[expiredLinks.length - 1].id;
 
-      let offset = 0;
-      const BATCH_SIZE = 50;
-
-      while (totalLinks > 0) {
-        const limit = Math.min(BATCH_SIZE, totalLinks);
-        const expiredLinks = await this.linkRepository.find_expired_links(limit, offset);
-
-        if (expiredLinks.length === 0) {
-          break;
-        }
-
-        await Promise.all(
-          expiredLinks.map(async (link) => {
-            const files = link.files;
-            const fileUrls = files.map((file) => file.url);
-
-            if (fileUrls.length > 0) {
-              await this.deletedFileRepo.createMany(files, link.id);
-              // Not awaited: an enqueue failure must not stop the link being deleted
-              // (that re-inserts the deletedFile rows next tick). Recovery requeues them.
-              enqueueFileDeletes(link.id, files).catch((err) =>
+        // Record each link's files before deleting the link: the delete cascades to its
+        // File rows, so a link whose files weren't recorded would leak its objects. Such a
+        // link is skipped and retried next run. Sequential to stay within the DB pool.
+        const recordedIds: string[] = [];
+        for (const link of expiredLinks) {
+          try {
+            if (link.files.length > 0) {
+              await this.deletedFileRepo.createMany(link.files, link.id);
+              // Not awaited: the deletedFile rows are the source of truth and the
+              // recovery sweep requeues them if this fails.
+              enqueueFileDeletes(link.id, link.files).catch((err) =>
                 logger.error(
                   { err, linkId: link.id },
                   "Cleanup enqueue failed, recovery will retry",
                 ),
               );
             }
+            recordedIds.push(link.id);
+          } catch (err) {
+            logger.error(
+              { err, linkId: link.id },
+              "Failed to record files of expired link, retrying next run",
+            );
+          }
+        }
 
-            await this.linkRepository.delete_link_by_id(link.id);
-          }),
-        );
+        await this.linkRepository.delete_links_by_ids(recordedIds);
+        cleaned += recordedIds.length;
 
-        totalLinks = totalLinks - limit;
-        offset = offset + limit;
-        logger.info({ remaining: totalLinks }, "Cleaned up expired links batch");
+        if (expiredLinks.length < BATCH_SIZE) break;
       }
     } catch (error) {
       logger.error({ err: error }, "Error while cleaning up expired links");
     }
+
+    if (cleaned > 0) logger.info({ cleaned }, "Cleaned up expired links");
   };
 }
