@@ -32,8 +32,11 @@ export interface IStorage {
   /** Public object URL for a key. The inverse of extractKeyFromUrl(). */
   getObjectUrl(key: string): string;
 
-  deleteFiles(files: { id: string; url: string }[]): Promise<boolean | undefined>;
+  /** Bulk delete; never throws. Returns the ids whose object could not be deleted. */
+  deleteFiles(files: { id: string; url: string }[]): Promise<DeleteFilesResult>;
 }
+
+export type DeleteFilesResult = { failedIds: string[] };
 
 export function extractKeyFromUrl(url: string) {
   const parsed = new URL(url);

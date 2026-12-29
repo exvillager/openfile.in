@@ -1,18 +1,14 @@
 // /src/services/s3.service.ts
 
-import {
-  DeleteObjectsCommand,
-  GetObjectCommand,
-  PutObjectCommand,
-  S3Client,
-} from "@aws-sdk/client-s3";
+import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { Upload } from "@aws-sdk/lib-storage";
 import { Readable } from "stream";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getKey } from "../utils/helper";
-import { extractKeyFromUrl, IStorage } from "../interface/storage.interface";
+import { IStorage } from "../interface/storage.interface";
 import { UPLOAD_URL_TTL } from "../../constant";
 import { logger } from "../utils/logger";
+import { deleteObjects } from "../utils/delete-objects";
 
 export class S3Service implements IStorage {
   private client: S3Client;
@@ -103,30 +99,8 @@ export class S3Service implements IStorage {
     }
   }
 
-  deleteFiles = async (files: { id: string; url: string }[]) => {
+  deleteFiles = (files: { id: string; url: string }[]) => {
     logger.debug({ storage: this.name(), count: files.length }, "Deleting files from S3");
-    if (files.length === 0) return;
-
-    const objects = files.map((f) => ({
-      Key: extractKeyFromUrl(f.url),
-    }));
-
-    try {
-      const res = await this.client.send(
-        new DeleteObjectsCommand({
-          Bucket: this.bucket,
-          Delete: { Objects: objects },
-        }),
-      );
-
-      if (res.Errors && res.Errors.length > 0) {
-        logger.warn({ errors: res.Errors }, "S3 deletion errors");
-        return false;
-      }
-      return true;
-    } catch (error) {
-      logger.error({ err: error }, "Error while deleting files from S3");
-      return false;
-    }
+    return deleteObjects(this.client, this.bucket, files);
   };
 }
