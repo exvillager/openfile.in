@@ -191,7 +191,7 @@ function UploadPage() {
         <NBCard color="white" className="p-8 text-center max-w-sm">
           <AlertTriangle className="w-10 h-10 text-red-600 mx-auto mb-4" strokeWidth={2} />
           <p className="text-black font-extrabold">
-            {tokenValidationError.message ?? "This link has expired or is invalid."}
+            {tokenValidationError?.message ?? "This link has expired or is invalid."}
           </p>
         </NBCard>
       </div>

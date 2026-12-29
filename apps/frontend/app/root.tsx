@@ -7,8 +7,6 @@ import {
   ScrollRestoration,
 } from "react-router";
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-
 import type { Route } from "./+types/root";
 import "./app.css";
 // import { GoogleOAuthProvider } from '@react-oauth/google';  // OAuth disabled
@@ -66,16 +64,12 @@ function ClientOnly({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  const queryClient = new QueryClient();
-
   return (
-    <QueryClientProvider client={queryClient}>
-      <ClientOnly>
-        <Theme>
-          <Outlet />
-        </Theme>
-      </ClientOnly>
-    </QueryClientProvider>
+    <ClientOnly>
+      <Theme>
+        <Outlet />
+      </Theme>
+    </ClientOnly>
   );
 }
 

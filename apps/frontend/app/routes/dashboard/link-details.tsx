@@ -165,7 +165,7 @@ function LinkPage() {
       <div className="min-h-screen flex justify-center items-center">
         <div className="text-center">
           <AlertTriangle className="w-10 h-10 text-red-600 mx-auto mb-3" />
-          <p className="text-red-600 font-bold">{error.message}</p>
+          <p className="text-red-600 font-bold">{error?.message}</p>
         </div>
       </div>
     );
