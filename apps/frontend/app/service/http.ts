@@ -1,4 +1,3 @@
-import axios from "axios";
 import { useAuth } from "~/zustand/store";
 import { REQUEST_ID_HEADER, backendFetch, newRequestId } from "./request-id";
 
@@ -58,34 +57,33 @@ export const apiFetch = async (input: string, init: RequestInit = {}): Promise<R
   return retried;
 };
 
-export const axiosInstance = axios.create({
-  baseURL: backendUrl,
-  withCredentials: true,
-});
+export type FetchApiOptions = RequestInit & {
+  // Plain value sent as a JSON body (sets Content-Type for you).
+  json?: unknown;
+  // On 401, refresh the access token once and retry. Turn off for public endpoints.
+  auth?: boolean;
+};
 
-// Attach a request id; set only when missing so a 401 retry keeps the same id
-axiosInstance.interceptors.request.use((config) => {
-  if (!config.headers.has(REQUEST_ID_HEADER)) {
-    config.headers.set(REQUEST_ID_HEADER, newRequestId());
+// fetch for our backend: cookies included, JSON in/out, throws on non-2xx with the
+// backend's error message. Paths starting with "/" are prefixed with the backend URL.
+// Any normal fetch option (method, headers, signal, ...) can be passed through.
+export const fetchApi = async <T = any>(
+  path: string,
+  { json, auth = true, ...init }: FetchApiOptions = {},
+): Promise<T> => {
+  const headers = new Headers(init.headers);
+  if (json !== undefined) {
+    headers.set("Content-Type", "application/json");
+    init.body = JSON.stringify(json);
   }
-  return config;
-});
+  const url = path.startsWith("/") ? `${backendUrl}${path}` : path;
+  const send = auth ? apiFetch : backendFetch;
+  const res = await send(url, { credentials: "include", ...init, headers });
 
-axiosInstance.interceptors.response.use(
-  (res) => res,
-  async (error) => {
-    const originalRequest = error?.config;
-    if (error?.response?.status !== 401 || !originalRequest || originalRequest._retried) {
-      return Promise.reject(error);
-    }
-    originalRequest._retried = true;
-
-    const refreshed = await refreshAccessToken();
-    if (!refreshed) {
-      forceLogout();
-      return Promise.reject(error);
-    }
-
-    return axiosInstance(originalRequest);
-  },
-);
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message = typeof data?.error === "string" ? data.error : data?.message;
+    throw new Error(message || `Request failed (${res.status})`);
+  }
+  return data as T;
+};

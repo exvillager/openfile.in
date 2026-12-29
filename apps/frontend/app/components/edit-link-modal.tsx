@@ -61,7 +61,7 @@ export function EditLinkModal({ open, link, onClose, onSaved }: Props) {
       onSaved();
       onClose();
     } catch (err: any) {
-      const msg = err?.response?.data?.error || err?.message || "Failed to update link.";
+      const msg = err?.message || "Failed to update link.";
       toast.error(msg);
     }
   };
