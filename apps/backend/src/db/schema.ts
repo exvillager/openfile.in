@@ -12,6 +12,7 @@ import {
   pgEnum,
   uuid,
   index,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
@@ -46,20 +47,31 @@ export const usersRelations = relations(users, ({ one, many }) => ({
 }));
 
 // Links table
-export const links = pgTable("Link", {
-  id: uuid("id")
-    .primaryKey()
-    .$defaultFn(() => uuidv7()),
-  token: varchar("token", { length: 255 }).notNull(),
-  name: varchar("name", { length: 255 }).default(""),
-  maxUploads: integer("maxUploads").notNull(),
-  uploadCount: integer("uploadCount").notNull(),
-  expiresAt: timestamp("expiresAt").notNull(),
-  expireAfterFirstUpload: boolean("expireAfterFirstUpload").default(false).notNull(),
-  userId: uuid("userId").notNull(),
-  createdAt: timestamp("createdAt").defaultNow().notNull(),
-  updatedAt: timestamp("updatedAt").defaultNow().notNull(),
-});
+export const links = pgTable(
+  "Link",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    token: varchar("token", { length: 255 }).notNull(),
+    name: varchar("name", { length: 255 }).default(""),
+    maxUploads: integer("maxUploads").notNull(),
+    uploadCount: integer("uploadCount").notNull(),
+    expiresAt: timestamp("expiresAt").notNull(),
+    expireAfterFirstUpload: boolean("expireAfterFirstUpload").default(false).notNull(),
+    userId: uuid("userId").notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().notNull(),
+  },
+  (table) => [
+    // Token lookups on every upload request (validate, upload-url, notify-upload).
+    uniqueIndex("Link_token_key").on(table.token),
+    // Dashboard list: WHERE userId ORDER BY createdAt DESC (also serves link count by user).
+    index("Link_userId_createdAt_idx").on(table.userId, table.createdAt),
+    // Expired-link cleanup: WHERE expiresAt < now().
+    index("Link_expiresAt_idx").on(table.expiresAt),
+  ],
+);
 
 export const linksRelations = relations(links, ({ one, many }) => ({
   user: one(users, { fields: [links.userId], references: [users.id] }),
@@ -93,6 +105,8 @@ export const files = pgTable(
     // Drives the sweep for abandoned uploads.
     index("File_status_expiresAt_idx").on(table.status, table.expiresAt),
     index("File_uploadLinkId_status_filter_idx").on(table.uploadLinkId, table.status, table.filter),
+    // Per-user queries such as storage used: WHERE userId AND status.
+    index("File_userId_status_idx").on(table.userId, table.status),
   ],
 );
 
@@ -139,21 +153,28 @@ export const appLocksRelations = relations(appLocks, ({ one }) => ({
 }));
 
 // DeletedFiles table
-export const deletedFiles = pgTable("DeletedFile", {
-  id: uuid("id")
-    .primaryKey()
-    .$defaultFn(() => uuidv7()),
-  // One delete record per file, so a sweep that runs twice cannot insert it again.
-  fileId: uuid("fileId").notNull().unique(),
-  linkId: uuid("linkId").notNull(),
-  fileUrl: text("fileUrl").notNull(),
-  status: deletedStatus("status").default("PENDING").notNull(),
-  // Failed delete attempts; the recovery sweep stops retrying at MAX_DELETE_ATTEMPTS.
-  attempts: integer("attempts").default(0).notNull(),
-  deletedAt: timestamp("deletedAt"),
-  createdAt: timestamp("createdAt").defaultNow().notNull(),
-  updatedAt: timestamp("updatedAt").defaultNow().notNull(),
-});
+export const deletedFiles = pgTable(
+  "DeletedFile",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    // One delete record per file, so a sweep that runs twice cannot insert it again.
+    fileId: uuid("fileId").notNull().unique(),
+    linkId: uuid("linkId").notNull(),
+    fileUrl: text("fileUrl").notNull(),
+    status: deletedStatus("status").default("PENDING").notNull(),
+    // Failed delete attempts; the recovery sweep stops retrying at MAX_DELETE_ATTEMPTS.
+    attempts: integer("attempts").default(0).notNull(),
+    deletedAt: timestamp("deletedAt"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().notNull(),
+  },
+  (table) => [
+    // Recovery sweep: WHERE status AND attempts < max.
+    index("DeletedFile_status_attempts_idx").on(table.status, table.attempts),
+  ],
+);
 
 // SubscriptionLogs table
 export const subscriptionLogs = pgTable("SubscriptionLog", {
